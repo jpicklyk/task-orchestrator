@@ -19,7 +19,12 @@ the order to do it in and how to go back.
   in which two entries share a `token_sha256`. A JWT is rejected when its `to_capabilities` claim is present but
   unusable (it was read as read-only), and one with no `kid` verifies only when exactly one key of the set fits it. A
   bound MCP session refuses a token that keeps its id but changes scope, capabilities or kind. Some log categories
-  moved to new packages, so update log filters and alerts that name them.
+  moved to new packages, so update log filters and alerts that name them. `DATABASE_SHOW_SQL` is no longer read: use
+  `LOG_LEVEL=DEBUG`.
+- **Replace a container health check.** The image no longer declares a `HEALTHCHECK` (Podman drops one). A monitor, a
+  compose `depends_on` or a script that reads the container's health status needs its own probe: run
+  `docker exec <container> test -f /tmp/mcp-task-orchestrator.ready` (`podman exec` under Podman), where exit code 0
+  means ready. See "Readiness" in the [fleet deployment guide](fleet-deployment.md).
 - **Fix config that 5.0 refuses.** `director` is now a reserved seat name: rename such a seat, and push the config,
   before you upgrade. A stored version that carries it cannot be read, and a server config file that declares it stops
   startup. So does a server config file with `runs.budgets.tokens`, `runs.budgets.cost_usd` (delete them) or
@@ -58,6 +63,8 @@ the order to do it in and how to go back.
    - Decisions are served only by `decisions_read` and `decisions_write`. Send each `runs_write` `raise`, `ack`,
      `answer` or `withdraw` element to `decisions_write`, and replace `runs_read` `decisions` and `decision` with
      `decisions_read` `list` (its `decisionIds` takes full UUIDs only).
+   - Links to `current/docs/api-rest.md`, `openapi.yaml` and `search-and-discovery.md` no longer resolve: the tools'
+     `describe: true` answer holds what they served.
    - `coordinatorToken`, `coordinatorSeenAt` and `coordinatorStalled` are now `orchestratorToken`,
      `orchestratorSeenAt` and `orchestratorStalled`. Redact the new token name in logs.
    - The director profile no longer serves `runs_write` `open`; open runs on the orchestration profile.
@@ -71,7 +78,7 @@ the order to do it in and how to go back.
    - A move to another root is refused when that root does not declare the type or traits of the item or a descendant.
    - Raising a decision again under a `dedupeKey` answered before the item last left terminal is
      `idempotency_mismatch`: use a new key.
-3. **Move the plugins to 5.x.** The `orchestration-mode` plugin is gone: uninstall it if you have it. Then remove the
+3. **Move the plugins to 5.x.** The `orchestration-mode` plugin and the early-access `task-orchestrator-mod` are gone: uninstall them if you have them. Then remove the
    marketplace and add the stable channel:
 
    ```
@@ -85,7 +92,9 @@ the order to do it in and how to go back.
    The second plugin holds the engineering method skills, which the recommended seat lists name. Leave it out if you
    use your own.
 
-   `status-progression`, `dependency-manager` and `batch-complete` are no longer slash commands: ask in words.
+   `run-wave`, `status-progression`, `dependency-manager`, `batch-complete`, `create-item`, `manage-schemas`, the
+   retrospective reviews and the setup skills are no longer typed commands: ask in words, or use `start`, `tune` and
+   `shape`.
    `scripts/resolve-changelog.mjs` is gone, so anything that calls it needs its own merge step.
 4. **Check your config and open items.**
 
@@ -96,6 +105,8 @@ the order to do it in and how to go back.
    - `runs.budgets.tokens` and `cost_usd` are refused on a push; a stored config that holds them loads with a warning.
      Delete them, and any `run-budget` entry under `decision_classes:`, which is now an ordinary declared class.
      `attempts_per_seat` and `max_active_seats` remain.
+   - A seat's `skills`, `rules`, `agent`, `model` and `effort` come only from your config, and the `{ add: [...] }`
+     list form is gone: write each list out in full.
    - Remove any declared `orchestrator` seat, which `assign` now refuses, and keep `seat: orchestrator` on the notes
      the orchestrator fills. A schema with no seats needs that label on those notes too.
    - `run-wave` plans only items whose type declares seats, and every seat needs a `model` and an `effort`, on the seat

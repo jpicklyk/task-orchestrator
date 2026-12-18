@@ -38,10 +38,10 @@ How `/mcp` establishes its caller is decided at startup from the REST API config
   `localhost`, `127.0.0.1`, `[::1]` or listed in `MCP_ALLOWED_HOSTS`. It stops DNS rebinding from a browser, nothing
   else. Reaching the server by a Compose service name, `host.docker.internal`, a LAN name or through a proxy that
   forwards `Host` needs that name in `MCP_ALLOWED_HOSTS`, or every request is `403`.
-- **Fence a local mode at the network.** Publish the Docker port on loopback only (`-p 127.0.0.1:3001:3001`), keep it
+- **Fence a local mode at the network.** Publish the container port on loopback only (`-p 127.0.0.1:3001:3001`), keep it
   on a private network, or front it with an authenticating proxy.
 
-**Trap: do not set `MCP_HTTP_HOST=127.0.0.1` inside Docker.** The default bind is `0.0.0.0` because Docker's port
+**Trap: do not set `MCP_HTTP_HOST=127.0.0.1` inside a container.** The default bind is `0.0.0.0` because the runtime's port
 publishing must reach the server inside the container; a loopback bind there makes it unreachable even from the host.
 Control exposure with the `-p` mapping. `MCP_HTTP_HOST=127.0.0.1` is for a direct JAR run only.
 

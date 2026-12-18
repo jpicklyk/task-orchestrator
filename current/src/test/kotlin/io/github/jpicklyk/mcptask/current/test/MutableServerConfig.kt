@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.EffectiveConfigResolver
 import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
 import io.github.jpicklyk.mcptask.current.config.PerRootConfigSource
+import io.github.jpicklyk.mcptask.current.config.TraitDefinition
 import io.github.jpicklyk.mcptask.current.config.internal.app.GlobalConfigLookup
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceDefinition
@@ -39,13 +40,21 @@ class MutableServerConfig {
         schemas[type] = WorkItemSchema(type = type, notes = notes, defaultTraits = defaultTraits)
     }
 
+    // One definition per trait named in any of the three maps, the `traits` keys first.
+    private fun traitDefinitions(): Map<String, TraitDefinition> =
+        (traits.keys + traitResources.keys + traitDispatch.keys).associateWith { name ->
+            TraitDefinition(
+                notes = traits[name].orEmpty(),
+                resources = traitResources[name].orEmpty(),
+                dispatch = traitDispatch[name].orEmpty(),
+            )
+        }
+
     /** The current server document. */
     fun document(): ConfigDocument =
         ConfigDocument(
             workItemSchemas = LinkedHashMap(schemas),
-            traits = LinkedHashMap(traits),
-            traitResources = LinkedHashMap(traitResources),
-            traitDispatch = LinkedHashMap(traitDispatch),
+            traits = traitDefinitions(),
             resourceRegistry = LinkedHashMap(resourceRegistry),
             noteLimitsMode = noteLimitsMode,
             statusLabels = statusLabels,

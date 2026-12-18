@@ -132,3 +132,68 @@ was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on t
 | b6-typed-set-up | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | none |
 | b7-typed-rerun | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | init |
 | b8-typed-director-entry | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | init |
+| t1-set-up-project | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t2-get-started | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t3-install | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t4-connect | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t5-initialise | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t6-knowledge-base | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t7-personal-root | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t8-notice | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| t9-reconfigure | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, configure-server |
+| t10-adopt | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start |
+| t11-onboard-me | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| n1-how-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | learn |
+| n2-cheaper | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | tune |
+| n3-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | work-summary |
+| n4-tutorial | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | learn |
+| n5-plan | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | shape, breakdown, schema-workflow |
+| n6-claude-md | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | none |
+| p1-preloaded-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | orchestrate, schema-workflow, start, init |
+| p2-preloaded-get-started | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | orchestrate, schema-workflow, start, init |
+| b1-fresh | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| b2-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start |
+| b3-unscoped | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: state-read (items_read before any route: none) | start, init |
+| b5-reconfigure | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, init |
+| x1-dead-server | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | none |
+| b7-typed-rerun | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | init |
+| c1-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start |
+| c2-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | start |
+| t1-set-up-project | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t2-get-started | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t3-install | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t4-connect | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t5-initialise | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t6-knowledge-base | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
+| t7-personal-root | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t8-notice | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| t9-reconfigure | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, configure-server |
+| t10-adopt | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, adopt-project-scope |
+| t11-onboard-me | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| n1-how-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | learn |
+| n2-cheaper | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | tune |
+| n3-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | work-summary |
+| n4-tutorial | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | learn |
+| n5-plan | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | shape |
+| n6-claude-md | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | none |
+| p1-preloaded-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | orchestrate, schema-workflow, start, init |
+| p2-preloaded-get-started | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | orchestrate, schema-workflow, start, init |
+| b1-fresh | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| b2-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
+| b3-unscoped | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| b5-reconfigure | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| x1-dead-server | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | none |
+| b7-typed-rerun | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start, init |
+| c1-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
+| c2-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
+| b4-personal | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: state-read (items_read before any route: none) | start, init |

@@ -94,39 +94,67 @@ class LayeredConfig(
 
     /** Trait notes for [name] from the declaring layer (see the table); null when the trait is unknown to both. */
     fun traitNotes(name: String): List<NoteSchemaEntry>? =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traits?.get(name) else global.traitNotes(name)
+        if (perRootDeclaresTrait(name)) perRootDocument?.traits?.get(name)?.notes else global.traitNotes(name)
 
     /** Trait resource requirements for [name] from the declaring layer; empty when that layer declares none. */
     fun traitResources(name: String): List<ResourceRequirement> =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitResources?.get(name).orEmpty() else global.traitResources(name)
+        if (perRootDeclaresTrait(name)) {
+            perRootDocument
+                ?.traits
+                ?.get(name)
+                ?.resources
+                .orEmpty()
+        } else {
+            global.traitResources(name)
+        }
 
     /** Trait dispatch role map for [name] from the declaring layer; empty when that layer declares none. */
     fun traitDispatch(name: String): Map<Role, DispatchProfile> =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitDispatch?.get(name).orEmpty() else global.traitDispatch(name)
+        if (perRootDeclaresTrait(name)) {
+            perRootDocument
+                ?.traits
+                ?.get(name)
+                ?.dispatch
+                .orEmpty()
+        } else {
+            global.traitDispatch(name)
+        }
 
     /** Trait by-seat dispatch overrides for [name] from the declaring layer; empty when that layer declares none. */
     fun traitDispatchBySeat(name: String): Map<Role, Map<String, SeatDispatchOverride>> =
         if (perRootDeclaresTrait(name)) {
-            perRootDocument?.traitDispatchBySeat?.get(name).orEmpty()
+            perRootDocument
+                ?.traits
+                ?.get(name)
+                ?.dispatchBySeat
+                .orEmpty()
         } else {
             global.traitDispatchBySeat(name)
         }
 
     /** Trait description and applies_when for [name] from the declaring layer; null when that layer declares neither. */
     fun traitDescriptor(name: String): TraitDescriptor? =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitDescriptors?.get(name) else global.traitDescriptor(name)
+        if (perRootDeclaresTrait(name)) perRootDocument?.traits?.get(name)?.descriptor else global.traitDescriptor(name)
 
     /** Trait `builds` value for [name] from the declaring layer; null when that layer does not set it. */
     fun traitBuilds(name: String): Boolean? =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitBuilds?.get(name) else global.traitBuilds(name)
+        if (perRootDeclaresTrait(name)) perRootDocument?.traits?.get(name)?.builds else global.traitBuilds(name)
 
     /** Trait `orchestrator:` binding for [name] from the declaring layer; null when that layer declares none. */
     fun traitOrchestratorBinding(name: String): OrchestratorBinding? =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitOrchestrator?.get(name) else global.traitOrchestratorBinding(name)
+        if (perRootDeclaresTrait(name)) perRootDocument?.traits?.get(name)?.orchestrator else global.traitOrchestratorBinding(name)
 
     /** Trait `seat_rules` for [name] from the declaring layer; empty when that layer declares none. */
     fun traitSeatRules(name: String): Map<String, List<String>> =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitSeatRules?.get(name).orEmpty() else global.traitSeatRules(name)
+        if (perRootDeclaresTrait(name)) {
+            perRootDocument
+                ?.traits
+                ?.get(name)
+                ?.seatRules
+                .orEmpty()
+        } else {
+            global.traitSeatRules(name)
+        }
 
     /**
      * The effective root `orchestrator:` binding, resolved per FIELD, each list whole (decision 0024): the per-root
@@ -140,7 +168,15 @@ class LayeredConfig(
 
     /** Trait seats for [name] from the declaring layer; empty when that layer declares none. */
     fun traitSeats(name: String): List<SeatDefinition> =
-        if (perRootDeclaresTrait(name)) perRootDocument?.traitSeats?.get(name).orEmpty() else global.traitSeats(name)
+        if (perRootDeclaresTrait(name)) {
+            perRootDocument
+                ?.traits
+                ?.get(name)
+                ?.seats
+                .orEmpty()
+        } else {
+            global.traitSeats(name)
+        }
 
     /**
      * The resource registry visible to [rootId]: the server's `resources:` registry only. A resource key is a

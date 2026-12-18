@@ -12,7 +12,7 @@
 // token files runOps names, and adds the right token as the top-level seatToken of each call it sends.
 
 import { extractLastBalancedJson } from './lib/balanced-json.mjs'
-import { FIX_CYCLE_SEAT_RE } from './provenance-lib.mjs'
+import { FIX_CYCLE_SEAT_RE } from './lib/provenance.mjs'
 import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report.mjs'
 // The dispatch policy and the seat rule table are the files read here: reseat escalates a fix cycle's
 // effort with the policy; reseat, the review prompt and review-wave args take seat keys from the table.
@@ -442,46 +442,8 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
   return 1 + n
 }
 
-/**
- * reseat(core, doc, result, idOrShort, seat, opts) ->
- *   {ok:true, prompt, seat, baseSeat, cycle, step, cause, effort, ceilingReached, tokenFile, result}
- *   | {ok:false, error}.
- * seat = '<stageSeat>-a<n>' (n >= 1, no leading zero; the base must be a non-reviewer stage seat
- * of the item). opts.cause is required, one of RESEAT_CAUSES. cycle is the amendment index A<n> (the
- * seat suffix). step = 1 + the earlier ledger rows of the same base seat (lower cycle, another seat
- * id) whose cause is review or test; an old row without a cause counts. effort: for cause review|test
- * on an implementer or test-author base, escalate(base effort, step) (capped at the policy ceiling);
- * otherwise the base effort. The base effort is the base stage's dispatch.effort, else its policy class
- * effort. ceilingReached is true when an escalating cycle runs at the ceiling (a further failure goes
- * to the decision path). A replay of a recorded seat returns the row's recorded effort and step. The
- * prompt is core.seatPrompt over a clone of the base stage renamed to `seat` with enters:false, outs
- * from the result item's outputs (keyed by base seat), plus a FIX CYCLE line (ending with a
- * rewrite-in-full instruction for each of implementation-notes and test-manifest the base stage owns,
- * then a limit sentence for each key the line names that the base stage's noteLimits carries),
- * CEILING_STOP_LINE when an escalated cycle runs at the policy escalation ceiling, and the Method B
- * addendum on Method B plans. opts.findings (string[], cause review only) is the mechanical class: the
- * line's ruling clause becomes "work only findings <ids> in the item's review register", so no
- * amending planner runs. The prompt's plan is a copy in which every project.verify entry that lists the base
- * seat also lists the fix seat, so the fix seat gets the base seat's VERIFY commands. With cause breach and neither
- * findings nor carry-ins, the ruling clause is "redo the <base> seat's work from the item's notes; this seat
- * replaces one that breached" (no ruling or amendment is named). opts.carryIns (string[], cause carry-in on a planner-v1 base only) names carry-in
- * notes written after the plan: CARRY-INS lists the plan item's carryIns then each given key not in it
- * (the plan is not mutated), and the FIX CYCLE ruling clause names the given keys. Each key must start
- * 'carry-in-', not be 'carry-in-dispositions' and be at most 200 chars, else invalid args. opts =
- * {cause, findings?, carryIns?, declarations?, model?, tokens?, pre?, assignment?, policyPath?, baseStage?}; baseStage, used
- * only when the plan has no stage of the base seat, is that seat's derived stage. On a bound run the reseat runs under the BASE seat's server assignment (the
- * orchestrator re-assigns the base seat first, which supersedes it as attempt n+1, and writes the new
- * token to the base seat's token file); the prompt names that file (tokenFile, null when unbound).
- * `result` in the return is a copy with items[i].reseats upserted {seat, baseSeat, cycle, step, model,
- * tokens, effort, cause, findings?, carryIns?, pre, assignment?}: model/tokens/assignment update only when
- * passed; a replay without opts.carryIns renders the row's recorded carryIns; a replay whose opts.carryIns or
- * opts.findings differs (ordered, after normalization) from the row's recorded list throws invalid args, an equal list
- * or a row with no recorded list does not;
- * pre, step, effort, cause, findings and carryIns are recorded once (filled on an older row that lacks them); the
- * input is not mutated. Throws 'invalid args: ...' for argument errors; returns {ok:false} for a
- * missing declaration.
- */
-export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
+/** Validates the reseat arguments and returns the parsed seat, cycle, cause and normalised lists. */
+function parseReseatArgs(seat, opts) {
   const m = RESEAT_SEAT_RE.exec(String(seat || ''))
   if (!m) throw new Error(`invalid args: seat ${seat} must be <stageSeat>-a<n> with n >= 1`)
   const cause = opts.cause
@@ -513,15 +475,14 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
       if (!givenCarryIns.includes(k)) givenCarryIns.push(k)
     }
   }
-  const baseSeat = m[1]
-  const cycle = Number(m[2])
+  return { baseSeat: m[1], cycle: Number(m[2]), cause, findings, givenCarryIns }
+}
+
+/** Finds the plan, item, base stage and result row a reseat targets, and refuses a replay that changes its recorded lists. */
+function resolveReseatTarget(core, doc, result, idOrShort, seat, args, opts) {
+  const { baseSeat, findings, givenCarryIns } = args
   const { plan } = resolvePlan(core, doc)
-  let item
-  try {
-    item = findItem(plan, idOrShort)
-  } catch (e) {
-    throw new Error(`invalid args: ${e.message}`)
-  }
+  const item = findItem(plan, idOrShort)
   // the record notes themselves (the item's resolved key and the legacy key) are never a carry-in key
   const recordKeys = [purposeKey(item.notePurposes, 'carry-in-dispositions'), purposeKey(undefined, 'carry-in-dispositions')]
   for (const k of givenCarryIns || []) {
@@ -548,27 +509,35 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     throw new Error(`invalid args: ${seat} was recorded with --findings ${priorRow.findings.join(', ')}; a different list is a different cycle and takes the next cycle seat`)
   }
   const carryIns = givenCarryIns || (priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 ? priorRow.carryIns : null)
+  return { plan, item, baseStage, resItem, carryIns }
+}
 
+/** Builds the outputs a reseat prompt renders, applying --declarations; {error} when a test-author base has none. */
+function reseatOutputs(item, baseStage, resItem, seat, declarations) {
   const outs = Object.assign({}, resItem.outputs || {})
   const declStage = item.stages.find((s) => s.output === 'declarations-v1')
-  if (opts.declarations !== undefined && opts.declarations !== null) {
+  if (declarations !== undefined && declarations !== null) {
     if (baseStage.output !== 'independent-author-v1') {
       throw new Error('invalid args: --declarations is valid only for a test-author base seat')
     }
     if (!declStage) {
       throw new Error('invalid args: --declarations is only valid for a test-author base with a declarations stage')
     }
-    if (!isAbsentDeclaration(opts.declarations)) {
-      outs[declStage.seat] = Object.assign({}, outs[declStage.seat] || {}, { declarations: opts.declarations })
+    if (!isAbsentDeclaration(declarations)) {
+      outs[declStage.seat] = Object.assign({}, outs[declStage.seat] || {}, { declarations })
     }
   }
   if (baseStage.output === 'independent-author-v1' && declStage) {
     const d = outs[declStage.seat]
     if (!d || isAbsentDeclaration(d.declarations)) {
-      return { ok: false, error: `missingDeclaration: ${seat} has no declarations` }
+      return { error: `missingDeclaration: ${seat} has no declarations` }
     }
   }
+  return { outs }
+}
 
+/** Renders the seat prompt over a non-entering clone of the base stage, plus the bound-run token part. */
+function renderReseatPrompt(core, plan, item, baseStage, seat, outs, carryIns, result) {
   const stage = Object.assign({}, baseStage, { seat, enters: false })
   // Served path: the reseat never enters, so it loses start and takes the in-phase (or read-only) protocol.
   if (Array.isArray(baseStage.transitions)) stage.transitions = baseStage.transitions.filter((t) => t !== 'start')
@@ -578,7 +547,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   }
   // The server knows only the base seat: the fix cycle reads the base seat's token file.
   const tokenFile = core.seatTokenFile(plan, item, baseStage)
-  const verifyPlan = withFixSeatVerify(plan, baseSeat, seat)
+  const verifyPlan = withFixSeatVerify(plan, baseStage.seat, seat)
   const promptPlan = tokenFile ? Object.assign({}, verifyPlan, { serverRunId: null }) : verifyPlan
   const promptItem = carryIns
     ? Object.assign({}, item, {
@@ -587,52 +556,59 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     : item
   let text = core.seatPrompt(promptPlan, promptItem, stage, outs, siblingsFromResult(plan, item, result))
   if (tokenFile) text = withRunsWriteTool(text, plan) + `\n${reseatTokenPart(plan, baseStage, tokenFile)}`
+  return { text, stage, tokenFile }
+}
+
+/** The ruling clause of a fix-cycle line (findings, carry-ins, breach, amendments note or section) and the note keys it names. */
+function rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
   const rulingsKey = purposeKey(item.notePurposes, 'fix-cycle-rulings')
   const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes(rulingsKey))
+  const ownedRewrites = ['implementation-notes', 'test-manifest']
+    .filter((k) => Array.isArray(baseStage.notes) && baseStage.notes.includes(k))
+  if (findings) {
+    return { clause: `work only findings ${findings.join(', ')} in the item's review register.`, namedKeys: ownedRewrites }
+  }
+  if (carryIns) {
+    const keyList = carryIns.join(', ')
+    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes(purposeKey(item.notePurposes, 'carry-in-dispositions'))
+    let clause
+    let namedKeys
+    if (hasAmendmentsNote) {
+      clause = `write ruling A${cycle} in the item's ${rulingsKey} note for carry-in notes ${keyList}, and work only that ruling.`
+      namedKeys = [rulingsKey, ...ownedRewrites]
+    } else {
+      clause = `write section "## Amendment A${cycle}" of the item's planning note for carry-in notes ${keyList}, and work only that section.`
+      namedKeys = ownedRewrites
+    }
+    if (!ownsRecord) {
+      clause += hasAmendmentsNote
+        ? ' Put the carry-in dispositions in that ruling, never in the frozen planning note.'
+        : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
+    }
+    return { clause, namedKeys }
+  }
+  if (cause === 'breach') {
+    return { clause: `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`, namedKeys: ownedRewrites }
+  }
+  if (hasAmendmentsNote) {
+    return { clause: `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`, namedKeys: [rulingsKey, ...ownedRewrites] }
+  }
+  return { clause: `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`, namedKeys: ownedRewrites }
+}
+
+/** The "FIX CYCLE A<n>: ..." line: the ruling clause, then the commit, note-rewrite and note-limit sentences. */
+function fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
   const rewriteSentence = noteRewriteSentence(baseStage)
   // Only a writing seat commits; a read-only base gets the ruling clause alone.
   const commitSentence = baseStage.writes
     ? ' Commit your owned paths as soon as each fix is done (git commit --only -- <paths>) and revert only your own paths, never the whole tree.'
     : ''
-  const ownedRewrites = ['implementation-notes', 'test-manifest']
-    .filter((k) => Array.isArray(baseStage.notes) && baseStage.notes.includes(k))
-  let rulingClause
-  let namedKeys
-  if (findings) {
-    rulingClause = `work only findings ${findings.join(', ')} in the item's review register.`
-    namedKeys = ownedRewrites
-  } else if (carryIns) {
-    const keyList = carryIns.join(', ')
-    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes(purposeKey(item.notePurposes, 'carry-in-dispositions'))
-    if (hasAmendmentsNote) {
-      rulingClause = `write ruling A${cycle} in the item's ${rulingsKey} note for carry-in notes ${keyList}, and work only that ruling.`
-      namedKeys = [rulingsKey, ...ownedRewrites]
-    } else {
-      rulingClause = `write section "## Amendment A${cycle}" of the item's planning note for carry-in notes ${keyList}, and work only that section.`
-      namedKeys = ownedRewrites
-    }
-    if (!ownsRecord) {
-      rulingClause += hasAmendmentsNote
-        ? ' Put the carry-in dispositions in that ruling, never in the frozen planning note.'
-        : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
-    }
-  } else if (cause === 'breach') {
-    rulingClause = `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`
-    namedKeys = ownedRewrites
-  } else if (hasAmendmentsNote) {
-    rulingClause = `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`
-    namedKeys = [rulingsKey, ...ownedRewrites]
-  } else {
-    rulingClause = `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`
-    namedKeys = ownedRewrites
-  }
-  text += `\nFIX CYCLE A${cycle}: ${rulingClause}${commitSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
+  const { clause, namedKeys } = rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
+  return `\nFIX CYCLE A${cycle}: ${clause}${commitSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
+}
 
-  const out = JSON.parse(JSON.stringify(result))
-  const outItem = out.items.find((r) => r.id === item.id)
-  const ledger = Array.isArray(outItem.reseats) ? outItem.reseats : []
-  let entry = ledger.find((e) => e.seat === seat)
-
+/** The escalation step, recorded effort and ceiling state of a reseat; throws when the base stage declares no effort. */
+function reseatEffort(baseStage, baseSeat, cause, ledger, entry, seat, cycle, policyPath) {
   // The base seat's declared dispatch (decision 0024): the planner refuses a seat with no effort, so a plan stage
   // without one is a malformed plan, never a reason to fall back to a class chosen by the seat's name.
   const baseEffort = baseStage.dispatch && baseStage.dispatch.effort
@@ -642,13 +618,16 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   const step = entry && Number.isInteger(entry.step) && entry.step >= 1
     ? entry.step
     : escalationStep(ledger, seat, baseSeat, cycle)
-  const computedEffort = escalates ? escalate(baseEffort, step, opts.policyPath) : baseEffort
+  const computedEffort = escalates ? escalate(baseEffort, step, policyPath) : baseEffort
   const effort = entry && entry.effort ? entry.effort : computedEffort
-  const atCeiling = escalates ? ceilingReached(baseEffort, step, opts.policyPath) : false
-  if (escalates && effort === loadPolicy(opts.policyPath).escalation.ceiling) text += `\n${CEILING_STOP_LINE}`
-  if (isMethodB(doc)) text += `\n${methodBReturn(core, plan, stage)}`
+  const atCeiling = escalates ? ceilingReached(baseEffort, step, policyPath) : false
+  const stopLine = escalates && effort === loadPolicy(policyPath).escalation.ceiling ? `\n${CEILING_STOP_LINE}` : ''
+  return { step, effort, atCeiling, stopLine }
+}
 
-  const baseDispatch = baseStage.dispatch && baseStage.dispatch.model
+/** Adds the ledger row of a new reseat seat, or fills and updates the row of a replay; mutates only the given ledger. */
+function upsertReseatRow(ledger, entry, seat, fields, opts) {
+  const { baseSeat, cycle, step, effort, cause, findings, givenCarryIns, baseDispatch } = fields
   if (!entry) {
     entry = {
       seat, baseSeat, cycle, step,
@@ -671,6 +650,68 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     if (findings && !Array.isArray(entry.findings)) entry.findings = findings
     if (givenCarryIns && !Array.isArray(entry.carryIns)) entry.carryIns = givenCarryIns
   }
+}
+
+/**
+ * reseat(core, doc, result, idOrShort, seat, opts) ->
+ *   {ok:true, prompt, seat, baseSeat, cycle, step, cause, effort, ceilingReached, tokenFile, result}
+ *   | {ok:false, error}.
+ * seat = '<stageSeat>-a<n>' (n >= 1, no leading zero; the base must be a non-reviewer stage seat
+ * of the item). opts.cause is required, one of RESEAT_CAUSES. cycle is the amendment index A<n> (the
+ * seat suffix). step = 1 + the earlier ledger rows of the same base seat (lower cycle, another seat
+ * id) whose cause is review or test; an old row without a cause counts. effort: for cause review|test
+ * on an implementer-v1 or independent-author-v1 base, escalate(base effort, step) (capped at the policy ceiling);
+ * otherwise the base effort. The base effort is the base stage's dispatch.effort; a base stage without one is invalid args.
+ * ceilingReached is true when an escalating cycle runs at the ceiling (a further failure goes
+ * to the decision path). A replay of a recorded seat returns the row's recorded effort and step. The
+ * prompt is core.seatPrompt over a clone of the base stage renamed to `seat` with enters:false, outs
+ * from the result item's outputs (keyed by base seat), plus a FIX CYCLE line (ending with a
+ * rewrite-in-full instruction for each of implementation-notes and test-manifest the base stage owns,
+ * then a limit sentence for each key the line names that the base stage's noteLimits carries),
+ * CEILING_STOP_LINE when an escalated cycle runs at the policy escalation ceiling, and the Method B
+ * addendum on Method B plans. opts.findings (string[], cause review only) is the mechanical class: the
+ * line's ruling clause becomes "work only findings <ids> in the item's review register", so no
+ * amending planner runs. The prompt's plan is a copy in which every project.verify entry that lists the base
+ * seat also lists the fix seat, so the fix seat gets the base seat's VERIFY commands. With cause breach and neither
+ * findings nor carry-ins, the ruling clause is "redo the <base> seat's work from the item's notes; this seat
+ * replaces one that breached" (no ruling or amendment is named). opts.carryIns (string[], cause carry-in on a planner-v1 base only) names carry-in
+ * notes written after the plan: CARRY-INS lists the plan item's carryIns then each given key not in it
+ * (the plan is not mutated), and the FIX CYCLE ruling clause names the given keys. Each key must start
+ * 'carry-in-', not be 'carry-in-dispositions' and be at most 200 chars, else invalid args. opts =
+ * {cause, findings?, carryIns?, declarations?, model?, tokens?, pre?, assignment?, policyPath?, baseStage?}; baseStage, used
+ * only when the plan has no stage of the base seat, is that seat's derived stage. On a bound run the reseat runs under the BASE seat's server assignment (the
+ * orchestrator re-assigns the base seat first, which supersedes it as attempt n+1, and writes the new
+ * token to the base seat's token file); the prompt names that file (tokenFile, null when unbound).
+ * `result` in the return is a copy with items[i].reseats upserted {seat, baseSeat, cycle, step, model,
+ * tokens, effort, cause, findings?, carryIns?, pre, assignment?}: model/tokens/assignment update only when
+ * passed; a replay without opts.carryIns renders the row's recorded carryIns; a replay whose opts.carryIns or
+ * opts.findings differs (ordered, after normalization) from the row's recorded list throws invalid args, an equal list
+ * or a row with no recorded list does not;
+ * pre, step, effort, cause, findings and carryIns are recorded once (filled on an older row that lacks them); the
+ * input is not mutated. Throws 'invalid args: ...' for argument errors; returns {ok:false} for a
+ * missing declaration.
+ */
+export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
+  const args = parseReseatArgs(seat, opts)
+  const { baseSeat, cycle, cause, findings, givenCarryIns } = args
+  const { plan, item, baseStage, resItem, carryIns } = resolveReseatTarget(core, doc, result, idOrShort, seat, args, opts)
+  const declared = reseatOutputs(item, baseStage, resItem, seat, opts.declarations)
+  if (declared.error) return { ok: false, error: declared.error }
+
+  const { text: promptText, stage, tokenFile } = renderReseatPrompt(core, plan, item, baseStage, seat, declared.outs, carryIns, result)
+  let text = promptText + fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
+
+  const out = JSON.parse(JSON.stringify(result))
+  const outItem = out.items.find((r) => r.id === item.id)
+  const ledger = Array.isArray(outItem.reseats) ? outItem.reseats : []
+  const entry = ledger.find((e) => e.seat === seat)
+
+  const { step, effort, atCeiling, stopLine } = reseatEffort(baseStage, baseSeat, cause, ledger, entry, seat, cycle, opts.policyPath)
+  text += stopLine
+  if (isMethodB(doc)) text += `\n${methodBReturn(core, plan, stage)}`
+
+  const baseDispatch = baseStage.dispatch && baseStage.dispatch.model
+  upsertReseatRow(ledger, entry, seat, { baseSeat, cycle, step, effort, cause, findings, givenCarryIns, baseDispatch }, opts)
   outItem.reseats = ledger
 
   return {

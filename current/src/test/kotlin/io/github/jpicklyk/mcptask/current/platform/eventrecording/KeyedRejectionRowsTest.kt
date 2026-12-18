@@ -18,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.test.claimOp
 import io.github.jpicklyk.mcptask.current.test.errorCode
 import io.github.jpicklyk.mcptask.current.test.onlyResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import io.github.jpicklyk.mcptask.current.test.transitionOp
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -59,8 +60,14 @@ class KeyedRejectionRowsTest {
                                 listOf(NoteSchemaEntry(key = "spec", role = Role.QUEUE, required = true, description = "spec"))
                         )
                     ).copy(
-                        traitResources =
-                            mapOf("needs-db" to listOf(ResourceRequirement("db-credential", ResourceMode.EXCLUSIVE, 600))),
+                        traits =
+                            traitDefinitionsOf(
+                                notes = mapOf("needs-db" to emptyList()),
+                                resources =
+                                    mapOf(
+                                        "needs-db" to listOf(ResourceRequirement("db-credential", ResourceMode.EXCLUSIVE, 600))
+                                    )
+                            ),
                     ),
             )
 

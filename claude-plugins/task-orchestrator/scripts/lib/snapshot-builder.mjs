@@ -19,7 +19,7 @@
 //      or {ok:false, exit:2|3, error, detail}   (nothing is written by this module either way)
 
 import { isPlain } from '../../hooks/lib/plain.mjs';
-import { RUN_STEPS_FEATURE, carryInKeys, validateSnapshot } from '../run-planner-lib.mjs';
+import { RUN_STEPS_FEATURE, carryInKeys, validateSnapshot } from './run-snapshot.mjs';
 import { carryInRecordKeys, noteOwner, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs';
 
 const CONTRACT = 'run-wave/snapshot-v1';

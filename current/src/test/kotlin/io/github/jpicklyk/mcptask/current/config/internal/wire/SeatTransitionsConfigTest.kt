@@ -103,7 +103,7 @@ class SeatTransitionsConfigTest {
 
         assertEquals(
             listOf(SeatDefinition("auditor", Role.WORK, transitions = listOf("cancel", "reopen"))),
-            parsed.traitSeats["t1"]
+            parsed.traits["t1"]?.seats
         )
     }
 

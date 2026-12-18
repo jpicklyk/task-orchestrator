@@ -6,12 +6,11 @@ import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceCascadeEvent
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
-import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.ForbiddenScope
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
-import io.github.jpicklyk.mcptask.current.platform.sqlite.PersistenceFaults
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
+import io.github.jpicklyk.mcptask.current.platform.support.toDomainError
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -108,13 +107,7 @@ internal suspend fun <T> itemWriteBody(
     try {
         block()
     } catch (e: PerRootConfigUnavailableException) {
-        Outcome.Err(
-            DomainError(
-                ErrorCode.UNAVAILABLE,
-                e.message,
-                ErrorDetail.Unavailable(PersistenceFaults.BUSY_RETRY_AFTER_MS)
-            )
-        )
+        Outcome.Err(e.toDomainError())
     }
 
 /** Joins [tags] as the stored comma-separated column; an empty list is no tags. */

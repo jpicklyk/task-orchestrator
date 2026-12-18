@@ -233,6 +233,7 @@ of `TASK_ORCHESTRATOR_API_TOKEN` (no token for an unauthenticated server), one r
 
 **Exit codes.** Nothing is written on 2 or 3.
 
+- 1: an internal error, a crash rather than a bad argument; stderr carries `{error, detail}` with the stack.
 - 2: no `--root`; neither or both of `--ancestor` and `--items`; no `--out`; no REST URL (stderr `no REST API URL resolves: assemble the snapshot by hand`, so Step 2 is done by hand); `--root` not a depth 0 item; an ancestor or item of another root; `git rev-parse --show-toplevel` fails; `run-profile.json` present but not JSON; a `--scopes` file that is not a JSON object; a flag followed by another `--` flag instead of a value.
 - 3: a required read failed (the `runs_read` `list` and `frontier` reads included) or answered without what it must carry (detail `{read, code}`, code `bad_answer` for an ok answer without a body); no `features` source; `validateSnapshot` refused the object (detail: its errors); the `--out` guard refused to overwrite a launched run's file.
 - 0: the snapshot is at `--out` and stdout holds one line, `{ok, out, candidates, needs:{scopes}, skipped, warnings}`.

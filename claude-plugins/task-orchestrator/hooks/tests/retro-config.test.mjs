@@ -22,7 +22,7 @@ after(() => {
   rmSync(ISOLATED_CWD, { recursive: true, force: true });
 });
 
-const { parseRetrospectiveConfig, parseRetrospectiveMode, dispatchAncestorId, restRootId, buildNudge, buildDispatch } = lib;
+const { parseRetrospectiveConfig, dispatchAncestorId, restRootId, buildNudge, buildDispatch } = lib;
 
 const NL = String.fromCharCode(10);
 const DEFAULTS = { mode: 'nudge', minItems: 3, boundary: 'scope' };
@@ -100,14 +100,6 @@ test('S12: the older dispatchThreshold key is read as minItems: integer >= 0, el
   assert.equal(parseRetrospectiveConfig(nested('dispatchThreshold: 12')).minItems, 12);
 });
 
-test('S12: parseRetrospectiveMode is the mode of parseRetrospectiveConfig', () => {
-  const text = nested('mode: dispatch');
-  assert.equal(parseRetrospectiveMode(text), 'dispatch');
-  assert.equal(parseRetrospectiveMode(text), parseRetrospectiveConfig(text).mode);
-  assert.equal(parseRetrospectiveMode(null), 'nudge');
-  assert.equal(parseRetrospectiveMode('retrospective:\n  mode: dispatch\n'), 'nudge');
-});
-
 // ---- scope helpers -----------------------------------------------------------------------------
 
 test('dispatchAncestorId: a project-scope config contributes its rootId; user and none scope do not', () => {
@@ -163,7 +155,7 @@ test('AC1: markerPath, readMarker, writeMarker, retroMarkerKey and COOLDOWN_MS a
 });
 
 test('Invariants: the exports other modules import are still there', () => {
-  for (const name of ['extractResponseJson', 'debugCapture', 'parseRetrospectiveMode', 'dispatchAncestorId', 'parseRetrospectiveConfig', 'buildNudge', 'buildDispatch']) {
+  for (const name of ['debugCapture', 'dispatchAncestorId', 'parseRetrospectiveConfig', 'buildNudge', 'buildDispatch']) {
     assert.equal(typeof lib[name], 'function', name);
   }
 });

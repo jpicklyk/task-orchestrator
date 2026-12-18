@@ -226,10 +226,12 @@ class PerRootConfigService(
     suspend fun getTraitNotes(
         rootItemId: UUID,
         traitName: String
-    ): List<NoteSchemaEntry>? = layer(rootItemId)?.document?.traits?.get(traitName)
-
-    /** Returns all trait definitions for [rootItemId]'s config, or null when it has no config. */
-    suspend fun getAllTraits(rootItemId: UUID): Map<String, List<NoteSchemaEntry>>? = layer(rootItemId)?.document?.traits
+    ): List<NoteSchemaEntry>? =
+        layer(rootItemId)
+            ?.document
+            ?.traits
+            ?.get(traitName)
+            ?.notes
 
     /**
      * Returns the head config fingerprint for [rootItemId], or null when it has no config. Always reflects the head

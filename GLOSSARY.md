@@ -77,7 +77,7 @@ The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (sk
 
 Distinct from: seat. A seat is a position a dispatched agent fills; the binding is declared for the orchestrator, which fills no seat.
 Don't call it: orchestrator seat.
-In code: `OrchestratorBinding`, `ConfigDocument.orchestrator`, `ConfigDocument.traitOrchestrator`.
+In code: `OrchestratorBinding`, `ConfigDocument.orchestrator`, `TraitDefinition.orchestrator`.
 
 ### Note purpose
 

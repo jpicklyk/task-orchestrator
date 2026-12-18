@@ -8,6 +8,7 @@ import io.github.jpicklyk.mcptask.current.model.item.*
 import io.github.jpicklyk.mcptask.current.model.note.*
 import io.github.jpicklyk.mcptask.current.model.schema.*
 import io.github.jpicklyk.mcptask.current.test.MutableServerConfig
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -408,8 +409,11 @@ class ToolExecutionContextResolveSchemaTest {
                 ConfigDocument(
                     workItemSchemas = emptyMap(),
                     traits =
-                        mapOf(
-                            "needs-perf-review" to listOf(traitEntry("performance-baseline-per-root"))
+                        traitDefinitionsOf(
+                            notes =
+                                mapOf(
+                                    "needs-perf-review" to listOf(traitEntry("performance-baseline-per-root"))
+                                )
                         )
                 )
 

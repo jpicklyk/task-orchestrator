@@ -2,7 +2,7 @@
 // run-planner.mjs — CLI dispatcher for the run-wave front door's planner helper.
 //
 // Subcommands: probe | plan | explain | validate | bind-run | snapshot | retro-metrics | bug-report | dispatch-classes | step. Input via --in <file> or stdin; JSON on
-// stdout; {error, detail} on stderr. Exit 0 ok, 2 invalid input, 3 refused (stdout still
+// stdout; {error, detail} on stderr. Exit 0 ok, 1 internal error, 2 invalid input, 3 refused (stdout still
 // carries the doc or {ok:false, errors}). A global `--out <path> [--force]` (any subcommand) writes the
 // document to <path> instead of stdout, creating any missing parent folders; it refuses (exit 3) to overwrite a launched run's existing file
 // (a sibling state.json past 'planned', or a bound plan.json) unless --force. A shell redirect
@@ -62,7 +62,13 @@ function flagValue(args, name, def) {
 
 function readInput(args) {
   const path = flagValue(args, '--in', null);
-  if (path) return readFileSync(path, 'utf8');
+  if (path) {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch (e) {
+      throw new Error(`invalid args: --in ${path} could not be read (${(e && e.code) || 'error'})`);
+    }
+  }
   return readStdin();
 }
 
@@ -248,7 +254,7 @@ function runPlan(args) {
   const scratchpad = flagValue(args, '--scratchpad', undefined);
   // E3: --worktree/--branch (shared mode only, both-or-neither) reuse an already-created
   // feature worktree/branch instead of the planner deriving a second one. Validation (pairing,
-  // shared-mode-only) lives in run-planner-lib.mjs's buildPlanDoc guardErrors, not here.
+  // shared-mode-only) lives in run-planner-lib.mjs's planGuardErrors, not here.
   const worktree = flagValue(args, '--worktree', undefined);
   const branch = flagValue(args, '--branch', undefined);
   // --altitude-safe: the run returns the scrubbed altitude-safe result (counts and pointers only),
@@ -286,12 +292,7 @@ function runBindRun(args) {
   const text = readInput(args);
   const doc = parseJson(text);
   if (!doc) return fail(2, 'invalid args', 'bad JSON input');
-  let out;
-  try {
-    out = lib.bindRun(doc, flagValue(args, '--server-run', null));
-  } catch (e) {
-    return fail(2, 'invalid args', String((e && e.message) || e));
-  }
+  const out = lib.bindRun(doc, flagValue(args, '--server-run', null));
   emit(JSON.stringify(out));
   process.exit(0);
 }
@@ -956,8 +957,9 @@ async function main() {
     await handler(rest);
   } catch (e) {
     const msg = String((e && e.message) || e);
-    // A helper's own argument error ('invalid args: ...') is reported as its message alone.
-    fail(2, 'invalid args', msg.startsWith('invalid args:') ? msg : String((e && e.stack) || e));
+    // A helper's own argument error ('invalid args: ...') is exit 2 with its message alone; any other throw is a crash.
+    if (msg.startsWith('invalid args:')) fail(2, 'invalid args', msg);
+    else fail(1, 'internal error', String((e && e.stack) || e));
   }
 }
 

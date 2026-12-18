@@ -52,7 +52,7 @@ MCP Task Orchestrator uses a **database-per-tenant** isolation model. The trust 
          Physical file separation = hard isolation.
 ```
 
-**Between tenants:** Hard isolation via separate database files, separate server processes, and (in Docker) separate volumes. No schema-level multi-tenancy — no tenant_id columns, no row-level filtering. Cross-tenant data leakage is physically impossible because the data lives in different files.
+**Between tenants:** Hard isolation via separate database files, separate server processes, and (in a container) separate volumes. No schema-level multi-tenancy — no tenant_id columns, no row-level filtering. Cross-tenant data leakage is physically impossible because the data lives in different files.
 
 **Within a tenant:** All agents in a fleet share the same database with full read/write access. This is by design — agents within a team read each other's items, advance each other's workflows, and coordinate via shared work items and dependencies. The orchestrator is a collaboration tool, not an access-control system.
 
@@ -61,7 +61,7 @@ MCP Task Orchestrator uses a **database-per-tenant** isolation model. The trust 
 | Pattern | Isolation mechanism | Configuration |
 |---------|-------------------|---------------|
 | **STDIO** (default) | Each MCP client spawns its own server process | `DATABASE_PATH=team-a/tasks.db` per process |
-| **Docker per team** | Separate containers with separate volumes | `-v team-a-data:/app/data` per container |
+| **Container per team** | Separate containers with separate volumes | `-v team-a-data:/app/data` per container |
 | **HTTP per team** | Separate server instances on different ports | `DATABASE_PATH` + `MCP_HTTP_PORT` per instance |
 
 The `DATABASE_PATH` environment variable controls which SQLite file a server instance uses. Each instance gets its own Flyway migrations, WAL file, and write serialization. No code changes are needed for tenant isolation — it is an operational deployment decision.
@@ -89,8 +89,8 @@ The optional REST API (`/api/v1/*`, opt-in via `API_ENABLED=true`) selects its a
 
 **The unauthenticated mode's threat boundary is the network, not the application.** `API_AUTH_MODE=none` deliberately grants unconditional `ADMIN` access — there is no capability check to bypass because there is no capability restriction at all. This mode is safe **only** when the port is unreachable from anyone but the operator's own machine. Reaching that boundary takes two independent things: how the port is published, and what `Host` values the server accepts once a request does arrive.
 
-- **The primary safety mechanism is `-p 127.0.0.1:3001:3001`** (Docker's port-publish mapping to loopback), not `MCP_HTTP_HOST`. Publishing wider (e.g. `-p 3001:3001` or `-p 0.0.0.0:3001:3001`) while `API_AUTH_MODE=none` exposes an unauthenticated read/write/delete API to the entire reachable network — the `Host` allowlist below does not substitute for a correct publish mapping.
-- **`MCP_HTTP_HOST` must stay `0.0.0.0`.** The container binds all interfaces *inside its own network namespace* by design — this is required for Docker's port-publish mechanism to reach the process at all. Setting `MCP_HTTP_HOST=127.0.0.1` to "harden" it instead binds loopback inside the container's namespace, which breaks the docker-proxy path from the host and can make the server unreachable even via `127.0.0.1:3001` on the host.
+- **The primary safety mechanism is `-p 127.0.0.1:3001:3001`** (the container runtime's port-publish mapping to loopback; Docker or Podman), not `MCP_HTTP_HOST`. Publishing wider (e.g. `-p 3001:3001` or `-p 0.0.0.0:3001:3001`) while `API_AUTH_MODE=none` exposes an unauthenticated read/write/delete API to the entire reachable network — the `Host` allowlist below does not substitute for a correct publish mapping.
+- **`MCP_HTTP_HOST` must stay `0.0.0.0`.** The container binds all interfaces *inside its own network namespace* by design — this is required for the runtime's port-publish mechanism to reach the process at all. Setting `MCP_HTTP_HOST=127.0.0.1` to "harden" it instead binds loopback inside the container's namespace, which breaks the published-port path from the host and can make the server unreachable even via `127.0.0.1:3001` on the host.
 - **A loopback publish alone does not stop DNS rebinding** — a page loaded from an attacker-controlled hostname that resolves to `127.0.0.1` (or is rebound to it after load) can make the victim's own browser send a same-origin request straight through the loopback publish. A `Host`-header allowlist closes that gap independently of the publish mapping: every HTTP request (`/mcp` and every `/api/v1` route) is rejected with `403` and the standard error envelope (`forbidden`, scope `host`; the same body on `/mcp`, every `/api/v1` route and `/.well-known`, and it never echoes the rejected `Host` or the allowlist) unless its `Host` is `localhost`/`127.0.0.1`/`[::1]` (any port, the always-on default) or listed in `MCP_ALLOWED_HOSTS`. A request with no `Host` header at all is allowed, since browsers always send one. This is enforced by the server regardless of `API_AUTH_MODE`; see [`current/docs/fleet-deployment.md`](current/docs/fleet-deployment.md).
 - Operators who need unauthenticated access reachable from more than one host should use `bearer` or `jwks` mode instead — the unauthenticated mode is scoped to single-operator, loopback-only, local use (see [`claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md`](claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md), and [`current/docs/fleet-deployment.md`](current/docs/fleet-deployment.md) for multi-caller topologies).
 
@@ -115,12 +115,12 @@ The actor of every write is the **transport principal**, never a request field. 
 
 **One credential covers both endpoints.** With `API_AUTH_MODE=bearer` or `jwks`, `/mcp` and `/api/v1/*` accept the same bearer credential, and a refusal on `/mcp` is the JSON error envelope, not a JSON-RPC error. A `Host` allowlist is a DNS-rebinding guard, not authentication. With the API disabled, `/mcp` is authenticated only if you front it yourself: HTTP refuses to start unless `MCP_ALLOW_UNAUTHENTICATED=true`.
 
-**For HTTP deployments in production:** Do not expose the server directly to untrusted networks. Use a reverse proxy (nginx, Caddy, Traefik) with TLS termination and client authentication. The server's `MCP_HTTP_HOST` and `MCP_HTTP_PORT` variables control the bind address inside the container's network namespace — for Docker deployments, host-level exposure is controlled by the `-p` port-publish mapping instead (see "REST API Authentication" above); for a direct non-Docker JAR run, restrict `MCP_HTTP_HOST` to `127.0.0.1` or a private network interface when possible.
+**For HTTP deployments in production:** Do not expose the server directly to untrusted networks. Use a reverse proxy (nginx, Caddy, Traefik) with TLS termination and client authentication. The server's `MCP_HTTP_HOST` and `MCP_HTTP_PORT` variables control the bind address inside the container's network namespace — for container deployments, host-level exposure is controlled by the `-p` port-publish mapping instead (see "REST API Authentication" above); for a direct JAR run, restrict `MCP_HTTP_HOST` to `127.0.0.1` or a private network interface when possible.
 
 ### Data Security
 
-- **SQLite database**: Stored on a Docker volume (`mcp-task-data`) or a local file path. Ensure appropriate file permissions on the host mount. The database is not encrypted at rest — use disk-level encryption if required.
-- **Config files**: `.taskorchestrator/config.yaml` is mounted read-only (`:ro`) in Docker. It contains workflow rules, not credentials. The JWKS endpoint is set by the `API_JWKS_URL` environment variable, not in config, and points to a public key endpoint.
+- **SQLite database**: Stored on a container volume (`mcp-task-data`) or a local file path. Ensure appropriate file permissions on the host mount. The database is not encrypted at rest — use disk-level encryption if required.
+- **Config files**: `.taskorchestrator/config.yaml` is mounted read-only (`:ro`) in the container. It contains workflow rules, not credentials. The JWKS endpoint is set by the `API_JWKS_URL` environment variable, not in config, and points to a public key endpoint.
 - **No secrets in identifiers**: Credential ids and JWT `sub` values become the principal id (`api:<id>`) and appear in audit trails, the `claimedBy` field of a `WorkItem` and diagnostic tool responses, so use opaque identifiers, not secrets or personal data.
 - **Actor proofs are not stored verbatim**: since the `V17__Store_Actor_Proof_Evidence.sql` migration, rows never persist a raw `actor.proof` JWT - only a SHA-256 hash and (when verified) the verified claims, returned by no tool. Pre-upgrade backups, and free space in the live file left from before that migration, may still hold live tokens until each token's own `exp`. Rotate long-lived keys/tokens (the only remedy reaching every copy), then purge old backups; compaction of the live file (VACUUM + FTS5 rebuild) runs automatically once on the first Flyway-mode start after upgrading (`DB_COMPACT_ON_UPGRADE=false` to opt out; offline runbook in fleet-deployment.md, "Proof handling").
 
@@ -133,7 +133,7 @@ The actor of every write is the **transport principal**, never a request field. 
 | Unauthorized access within a tenant | Credential modes gate callers by capability and scope; in a local mode all callers are one peer `local` principal | By design |
 | Caller impersonation | The credential establishes the principal; no request carries a self-asserted identity, and JWT signatures are verified against the JWKS | Available in credential modes |
 | Eavesdropping on HTTP transport | TLS via reverse proxy | Operator responsibility |
-| Database file access on host | File permissions on Docker volume mount | Operator responsibility |
+| Database file access on host | File permissions on container volume mount | Operator responsibility |
 | Rogue agent disrupting workflow | Optimistic locking prevents data corruption; claim ownership is enforced against the principal; the audit trail attributes each write to its principal | Partial — operational guardrails, not prevention |
 
 ### Future Considerations

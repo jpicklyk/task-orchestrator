@@ -151,6 +151,7 @@ test('AC6: the touched docs and scripts decode as strict UTF-8 (no replacement c
     ['workflows', 'implement-wave.js'],
     ['scripts', 'run-exec-lib.mjs'],
     ['scripts', 'run-planner-lib.mjs'],
+    ['scripts', 'lib', 'run-snapshot.mjs'],
   ]
   for (const f of files) {
     const buf = readFileSync(join(PLUGIN, ...f))

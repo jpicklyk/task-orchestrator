@@ -23,14 +23,19 @@ import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindi
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { carryInRecordKeys, fallbackLine, resolveNotePurposes } from '../hooks/lib/note-purpose.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
-import { ORCHESTRATOR_NOTES_FEATURE, noteOwnerOf, laneSeatOf, POST_RUN_WHEN, genericReview } from './lib/run-kernel.mjs';
+import { ORCHESTRATOR_NOTES_FEATURE, noteOwnerOf, laneSeatOf, genericReview, worktreeKey } from './lib/run-kernel.mjs';
+import {
+  RUN_STEPS_FEATURE, SNAPSHOT_CONTRACT, UUID_RE, idKey, candidateMatches, carryInKeys, canonAppendOnly, isNonEmptyString,
+  normalizePostRun, servedRunSteps, validateSnapshot, compareVersions
+} from './lib/run-snapshot.mjs';
+
+// The snapshot contract and the worktree key live in lib; these names stay importable from here.
+export { RUN_STEPS_FEATURE, SNAPSHOT_CONTRACT, carryInKeys, servedRunSteps, validateSnapshot, compareVersions, worktreeKey };
 
 /** The server feature the served path reads for per-seat writes and transitions (the served note owner is the kernel's). */
 export const SEAT_WRITES_FEATURE = 'seatWrites';
 /** The server feature that serves a seat's own agent, model and effort and a seat-less item's defaultSeats (0024). */
 export const SEAT_DISPATCH_FEATURE = 'seatDispatch';
-/** The server feature whose `config` `effective` answer carries `runSteps`, the steps declared in config. */
-export const RUN_STEPS_FEATURE = 'runSteps';
 /** The server features a Method A run requires. */
 export const REQUIRED_FEATURES = Object.freeze(['seats', 'dispatchBySeat', 'rules', SEAT_DISPATCH_FEATURE]);
 /** The exclusion reason of an item whose type declares no seats: the orchestrator works it inline, never in a run. */
@@ -44,31 +49,16 @@ export const INDEPENDENT_AUTHOR_OUTPUT = 'independent-author-v1';
  */
 export const SERVER_DEFAULT_TRANSITIONS = Object.freeze(['block', 'hold']);
 
-export const SNAPSHOT_CONTRACT = 'run-wave/snapshot-v1';
 export const PLAN_DOC_CONTRACT = 'run-wave/plan-doc-v1';
 export const ARGS_CONTRACT = 'implement-wave/args-v1';
 export const PLAN_DOC_MAX_BYTES = 61440;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Reference fields (blocked[].itemId, blockedBy[].itemId, candidates[].parentId) accept what the
-// server accepts: a UUID or 8-32 hex characters of one (compact views answer 8-hex ids).
-const HEX_REF_RE = /^[0-9a-f]{8,32}$/i;
-const isIdRef = (v) => UUID_RE.test(String(v || '')) || HEX_REF_RE.test(String(v || ''));
-const idKey = (v) => String(v || '').toLowerCase().replace(/-/g, '');
 // Prefix rule: two ids name the same item iff one key is a prefix of the other.
 const sameRef = (a, b) => {
   if (a == null || b == null) return false;
   const x = idKey(a);
   const y = idKey(b);
   return x !== '' && y !== '' && (x.startsWith(y) || y.startsWith(x));
-};
-const candidateMatches = (snap, ref) => {
-  const key = idKey(ref);
-  const ids = new Set();
-  for (const c of (snap && snap.candidates) || []) {
-    if (c && typeof c.id === 'string' && idKey(c.id).startsWith(key)) ids.add(c.id);
-  }
-  return [...ids];
 };
 // Resolve every reference to the unique matching candidate's full id; no match keeps it as given.
 function resolveSnapshotRefs(snap) {
@@ -85,23 +75,8 @@ function resolveSnapshotRefs(snap) {
     }))
   };
 }
-const ROLE_ENUM = new Set(['queue', 'work', 'review', 'blocked', 'terminal']);
 
-const CARRY_IN_PREFIX = 'carry-in-';
 
-/**
- * carryInKeys(keys, recordKeys) -> string[]
- * The carry-in key set: note keys starting 'carry-in-', minus the record notes themselves (`recordKeys`, the item's
- * carry-in-dispositions keys; default the legacy record key), de-duplicated, input order kept.
- */
-export function carryInKeys(keys, recordKeys = carryInRecordKeys([])) {
-  const out = [];
-  for (const k of Array.isArray(keys) ? keys : []) {
-    if (typeof k !== 'string' || !k.startsWith(CARRY_IN_PREFIX) || recordKeys.includes(k)) continue;
-    if (!out.includes(k)) out.push(k);
-  }
-  return out;
-}
 
 /**
  * isCarryInDisposed(record, key) -> boolean
@@ -120,62 +95,7 @@ export function isCarryInDisposed(record, key) {
   return false;
 }
 
-// Canonicalises exactly as appendOnlyMatch in workflows/implement-wave.js does (backslash to '/',
-// leading './' removed, repeated '/' collapsed), so the planner and the core agree on each entry.
-function canonAppendOnly(raw) {
-  return String(raw).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/');
-}
 
-// Rule-key format (the config rule-key shape): lowercase letters, digits, dot, underscore, hyphen;
-// starts alphanumeric; 1-100 characters.
-const RULE_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-const REVIEW_MODES = ['handoff', 'generic'];
-const REVIEW_ON_FAIL = ['stop', 'fix-cycle'];
-const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
-// The one predicate for a repo-relative appliesTo pattern list (profile.verify[] and the declared steps).
-function badAppliesTo(ap) {
-  let bad = !Array.isArray(ap) || ap.length === 0 || ap.some((e) => typeof e !== 'string' || e === '');
-  if (!bad) {
-    bad = ap.some((raw) => {
-      const c = canonAppendOnly(raw);
-      const segs = c.split('/');
-      return c === '' || c === '.' || /^\//.test(c) || /^[a-zA-Z]:/.test(c) || segs.includes('..');
-    });
-  }
-  return bad;
-}
-// The one check of a declared step list, the served runSteps. An entry carries no command: config is shared by
-// every client of a root, so a command stays in the checkout.
-function stepListErrors(list, label) {
-  if (!Array.isArray(list)) return [`${label} must be an array`];
-  const errors = [];
-  const seen = new Set();
-  list.forEach((e, i) => {
-    const at = `${label}[${i}]`;
-    const isObj = e && typeof e === 'object' && !Array.isArray(e);
-    const stepOk = isObj && typeof e.step === 'string' && RULE_KEY_RE.test(e.step);
-    if (!isObj || !stepOk || !POST_RUN_WHEN.includes(e.when)) {
-      errors.push(`${at} must have step and when (post-run, post-merge or accept)`);
-    }
-    if (!isObj) return;
-    // A step names a skill for its procedure, a rule for its must-dos, or both. A skill may be
-    // plugin-qualified (`plugin:skill`), so it is not held to the rule-key format.
-    if (e.skill === undefined && e.rule === undefined) errors.push(`${at} must name a skill, a rule or both`);
-    if (e.rule !== undefined && !(typeof e.rule === 'string' && RULE_KEY_RE.test(e.rule))) {
-      errors.push(`${at}.rule must be a rule key`);
-    }
-    if (e.skill !== undefined && !isNonEmptyString(e.skill)) errors.push(`${at}.skill must be a non-empty string`);
-    if ('command' in e) errors.push(`${at}.command is refused: a step's command stays in the checkout`);
-    if ('appliesTo' in e && badAppliesTo(e.appliesTo)) {
-      errors.push(`${at}.appliesTo must be an array of repo-relative patterns`);
-    }
-    if (typeof e.step === 'string') {
-      if (seen.has(e.step)) errors.push(`${at}.step "${e.step}" repeats an earlier step`);
-      seen.add(e.step);
-    }
-  });
-  return errors;
-}
 
 /**
  * normalizeReview(review) -> {mode, onFail, skill?, step?}
@@ -194,23 +114,6 @@ function normalizeReview(review) {
   return out;
 }
 
-/** normalizePostRun(postRun) -> declared entries in order, {step, when} plus rule/skill/appliesTo when declared. */
-function normalizePostRun(postRun) {
-  if (!Array.isArray(postRun)) return [];
-  return postRun.map((e) => {
-    const out = { step: e.step, when: e.when };
-    if (e.rule !== undefined) out.rule = e.rule;
-    if (e.skill !== undefined) out.skill = e.skill;
-    if (e.appliesTo !== undefined) out.appliesTo = e.appliesTo;
-    return out;
-  });
-}
-
-/** servedRunSteps(runSteps) -> {errors, steps}: a config answer's runSteps (absent is none), checked and normalized. */
-export function servedRunSteps(runSteps) {
-  const errors = runSteps === undefined ? [] : stepListErrors(runSteps, 'runSteps');
-  return { errors, steps: errors.length > 0 ? [] : normalizePostRun(runSteps) };
-}
 
 /**
  * selectRunSteps(snap) -> the list meta.postRun is built from: the served runSteps when the server advertises the
@@ -221,11 +124,6 @@ function selectRunSteps(snap) {
   return served && snap.runSteps !== undefined ? snap.runSteps : [];
 }
 
-/**
- * validateSnapshot(snap) -> {ok:true} | {ok:false, errors:string[]}
- * Structural check: contract id, UUID-shaped ids, role enum membership (case-sensitive),
- * every candidate has a `schemas` entry. Duplicate ids across sources are never an error.
- */
 // Exclusion reason for an explicitly blocked candidate: names the pending decision, the answered-but-
 // unresumed decision, or the block reason when the snapshot entry carries them (S12).
 function explicitBlockReason(entry) {
@@ -240,287 +138,9 @@ function explicitBlockReason(entry) {
   return 'explicitly blocked';
 }
 
-const isStringArray = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 
-// The errors of one schemas entry's served `orchestrator` member (an absent member is no error).
-function orchestratorMemberErrors(id, o) {
-  if (!isPlainObject(o)) return [`item ${id}: orchestrator must be an object`];
-  const errors = [];
-  for (const k of ['rules', 'skills']) {
-    if (o[k] !== undefined && !isStringArray(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
-  }
-  if (o.traits !== undefined) {
-    if (!Array.isArray(o.traits) || !o.traits.every((t) => isPlainObject(t) && typeof t.name === 'string')) {
-      errors.push(`item ${id}: orchestrator.traits must be an array of objects with a string name`);
-    } else {
-      o.traits.forEach((t, i) => {
-        for (const k of ['rules', 'skills']) {
-          if (t[k] !== undefined && !isStringArray(t[k])) {
-            errors.push(`item ${id}: orchestrator.traits[${i}].${k} must be an array of strings`);
-          }
-        }
-      });
-    }
-  }
-  return errors;
-}
 
-export function validateSnapshot(snap) {
-  const errors = [];
-  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
-    return { ok: false, errors: ['snapshot must be an object'] };
-  }
-  if (snap.contract !== SNAPSHOT_CONTRACT) {
-    errors.push(`contract must be ${SNAPSHOT_CONTRACT}`);
-  }
-  const candidates = Array.isArray(snap.candidates) ? snap.candidates : [];
-  const schemas = snap.schemas && typeof snap.schemas === 'object' ? snap.schemas : {};
-  for (const c of candidates) {
-    if (!c || !UUID_RE.test(String(c.id || ''))) {
-      errors.push(`candidate id not a UUID: ${c && c.id}`);
-    }
-    if (c && c.parentId != null && !isIdRef(c.parentId)) {
-      errors.push(`candidate ${c.id}: parentId not a UUID or 8-32 hex id: ${c.parentId}`);
-    }
-    if (!c || !ROLE_ENUM.has(c.role)) {
-      errors.push(`candidate ${c && c.id}: invalid role ${c && c.role}`);
-    }
-    if (c && !(c.id in schemas)) {
-      errors.push(`candidate ${c.id}: missing schemas entry`);
-    }
-  }
-  const blocked = Array.isArray(snap.blocked) ? snap.blocked : [];
-  for (const b of blocked) {
-    if (!b || !isIdRef(b.itemId)) {
-      errors.push(`blocked itemId not a UUID or 8-32 hex id: ${b && b.itemId}`);
-    } else if (candidateMatches(snap, b.itemId).length > 1) {
-      errors.push(`blocked itemId ambiguous: ${b.itemId} matches more than one candidate`);
-    }
-    if (!b || !ROLE_ENUM.has(b.role)) {
-      errors.push(`blocked ${b && b.itemId}: invalid role ${b && b.role}`);
-    }
-    if (b && b.resumable != null && typeof b.resumable !== 'boolean') {
-      errors.push(`blocked ${b.itemId}: resumable must be boolean`);
-    }
-    if (b && b.reason != null && typeof b.reason !== 'string') {
-      errors.push(`blocked ${b.itemId}: reason must be a string`);
-    }
-    if (b && b.decisionId != null && typeof b.decisionId !== 'string') {
-      errors.push(`blocked ${b.itemId}: decisionId must be a string`);
-    }
-    for (const bb of (b && b.blockedBy) || []) {
-      if (!bb || !isIdRef(bb.itemId)) {
-        errors.push(`blocker itemId not a UUID or 8-32 hex id: ${bb && bb.itemId}`);
-      } else if (candidateMatches(snap, bb.itemId).length > 1) {
-        errors.push(`blocker itemId ambiguous: ${bb.itemId} matches more than one candidate`);
-      }
-      if (bb && bb.role != null && !ROLE_ENUM.has(bb.role)) {
-        errors.push(`blocker ${bb.itemId}: invalid role ${bb.role}`);
-      }
-      if (bb && bb.effectiveUnblockRole != null && !ROLE_ENUM.has(bb.effectiveUnblockRole)) {
-        errors.push(`blocker ${bb.itemId}: invalid effectiveUnblockRole ${bb.effectiveUnblockRole}`);
-      }
-    }
-  }
-  for (const [id, schema] of Object.entries(schemas)) {
-    for (const note of (schema && schema.notes) || []) {
-      if (note.seat !== undefined && note.seat !== null && typeof note.seat !== 'string') {
-        errors.push(`item ${id}: note ${note.key} has a non-string seat`);
-      }
-    }
-  }
-  for (const [id, schema] of Object.entries(schemas)) {
-    if (schema && schema.orchestrator !== undefined) errors.push(...orchestratorMemberErrors(id, schema.orchestrator));
-  }
-  if (snap.scopes !== undefined) {
-    const sc = snap.scopes;
-    if (sc === null || typeof sc !== 'object' || Array.isArray(sc)) {
-      errors.push('scopes must be an object');
-    } else {
-      const candidateIds = new Set(candidates.map((c) => c && c.id));
-      for (const [id, entry] of Object.entries(sc)) {
-        if (!candidateIds.has(id)) {
-          errors.push(`scopes ${id}: not a candidate`);
-          continue;
-        }
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-          errors.push(`scopes ${id}: entry must be an object`);
-          continue;
-        }
-        if (!Array.isArray(entry.files) || entry.files.some((k) => typeof k !== 'string')) {
-          errors.push(`scopes ${id}: files must be an array of strings`);
-        }
-        if (entry.dependsOn !== undefined && (!Array.isArray(entry.dependsOn) || entry.dependsOn.some((k) => typeof k !== 'string'))) {
-          errors.push(`scopes ${id}: dependsOn must be an array of strings`);
-        }
-      }
-    }
-  }
-  if (snap.missingNotes !== undefined) {
-    const mn = snap.missingNotes;
-    if (mn === null || typeof mn !== 'object' || Array.isArray(mn)) {
-      errors.push('missingNotes must be an object');
-    } else {
-      for (const [id, keys] of Object.entries(mn)) {
-        if (!Array.isArray(keys) || keys.some((k) => typeof k !== 'string')) errors.push(`missingNotes ${id}: keys must be an array of strings`);
-      }
-    }
-  }
-  if (snap.carryIns !== undefined) {
-    const ci = snap.carryIns;
-    if (ci === null || typeof ci !== 'object' || Array.isArray(ci)) {
-      errors.push('carryIns must be an object');
-    } else {
-      const candidateIds = new Set(candidates.map((c) => c && c.id));
-      for (const [id, entry] of Object.entries(ci)) {
-        if (!candidateIds.has(id)) {
-          errors.push(`carryIns ${id}: not a candidate`);
-          continue;
-        }
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-          errors.push(`carryIns ${id}: entry must be an object`);
-          continue;
-        }
-        if (!Array.isArray(entry.keys) || entry.keys.some((k) => typeof k !== 'string')) {
-          errors.push(`carryIns ${id}: keys must be an array of strings`);
-        }
-        if (entry.dispositions !== undefined && entry.dispositions !== null && typeof entry.dispositions !== 'string') {
-          errors.push(`carryIns ${id}: dispositions must be a string or null`);
-        }
-      }
-    }
-  }
-  if (snap.otherRuns !== undefined) {
-    if (!Array.isArray(snap.otherRuns)) {
-      errors.push('otherRuns must be an array');
-    } else {
-      const strOrNull = (v) => v === null || v === undefined || typeof v === 'string';
-      snap.otherRuns.forEach((r, i) => {
-        if (!r || typeof r !== 'object' || Array.isArray(r)) {
-          errors.push(`otherRuns[${i}] must be an object`);
-          return;
-        }
-        if (!isNonEmptyString(r.runId)) errors.push(`otherRuns[${i}].runId must be a non-empty string`);
-        if (!strOrNull(r.label) || !strOrNull(r.scopeId) || !strOrNull(r.worktree) || !strOrNull(r.branch)) {
-          errors.push(`otherRuns[${i}]: label, scopeId, worktree and branch must be strings or null`);
-        }
-        if (!Array.isArray(r.members) || r.members.some((m) => typeof m !== 'string' || m === '')) {
-          errors.push(`otherRuns[${i}].members must be an array of ids`);
-        }
-        if (r.claims !== undefined) {
-          const c = r.claims;
-          if (!c || typeof c !== 'object' || Array.isArray(c)
-            || Object.values(c).some((f) => !Array.isArray(f) || f.some((x) => typeof x !== 'string'))) {
-            errors.push(`otherRuns[${i}].claims must map member ids to arrays of strings`);
-          }
-        }
-      });
-    }
-  }
-  // E1 (blocker B1): git.repoRoot and profile are load-bearing for assembleArgs (worktree paths,
-  // <scratchpad>/<worktree> substitution) but were never validated, so a snapshot missing either
-  // passed silently and produced broken paths downstream.
-  const repoRoot = snap.git && snap.git.repoRoot;
-  if (typeof repoRoot !== 'string' || repoRoot.trim() === '') {
-    errors.push('git.repoRoot must be a non-empty string');
-  }
-  if (snap.profile !== undefined && (typeof snap.profile !== 'object' || snap.profile === null || Array.isArray(snap.profile))) {
-    errors.push('profile must be an object');
-  }
-  if (snap.profile && typeof snap.profile === 'object' && !Array.isArray(snap.profile) && 'appendOnlyFiles' in snap.profile) {
-    const aof = snap.profile.appendOnlyFiles;
-    if (!Array.isArray(aof) || aof.some((e) => typeof e !== 'string' || e === '')) {
-      errors.push('profile.appendOnlyFiles must be an array of strings');
-    } else {
-      for (const raw of aof) {
-        const c = canonAppendOnly(raw);
-        const segs = c.split('/');
-        if (c === '' || c === '.' || /^\//.test(c) || /^[a-zA-Z]:/.test(c) || segs.includes('..') || segs.every((g) => g === '*' || g === '**')) {
-          errors.push(`profile.appendOnlyFiles entry "${raw}" is not a repo-relative file pattern`);
-        }
-      }
-    }
-  }
-  if (snap.profile && typeof snap.profile === 'object' && !Array.isArray(snap.profile)) {
-    if (Array.isArray(snap.profile.verify)) {
-      snap.profile.verify.forEach((entry, i) => {
-        if (!entry || typeof entry !== 'object' || !('appliesTo' in entry)) return;
-        if (badAppliesTo(entry.appliesTo)) errors.push(`profile.verify[${i}].appliesTo must be an array of repo-relative patterns`);
-      });
-    }
-    if ('review' in snap.profile) {
-      const rv = snap.profile.review;
-      if (typeof rv === 'string') {
-        if (!REVIEW_MODES.includes(rv)) errors.push('profile.review must be "handoff", "generic" or an object');
-      } else if (!rv || typeof rv !== 'object' || Array.isArray(rv)) {
-        errors.push('profile.review must be "handoff", "generic" or an object');
-      } else {
-        if (!REVIEW_MODES.includes(rv.mode)) errors.push('profile.review.mode must be handoff or generic');
-        if ('skill' in rv ? !isNonEmptyString(rv.skill) : rv.mode === 'handoff') {
-          errors.push('profile.review.skill must be a non-empty string');
-        }
-        if ('step' in rv && !isNonEmptyString(rv.step)) errors.push('profile.review.step must be a non-empty string');
-        if ('onFail' in rv && !REVIEW_ON_FAIL.includes(rv.onFail)) errors.push('profile.review.onFail must be stop or fix-cycle');
-      }
-    }
-    if ('knownRed' in snap.profile) {
-      const kr = snap.profile.knownRed;
-      if (!Array.isArray(kr)) {
-        errors.push('profile.knownRed must be an array');
-      } else {
-        const nonEmpty = (x) => typeof x === 'string' && x.trim() !== '';
-        // Strict YYYY-MM-DD: the fields must round-trip through a local Date, so 2026-02-31 is refused
-        // (Date.parse would roll it over to March 3).
-        const realDate = (s) => {
-          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-          if (!m) return false;
-          const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-          const dt = new Date(y, mo - 1, d);
-          return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
-        };
-        kr.forEach((e, i) => {
-          const isObj = e && typeof e === 'object' && !Array.isArray(e);
-          const okDate = isObj && typeof e.expires === 'string' && realDate(e.expires);
-          const ok = isObj && nonEmpty(e.test) && nonEmpty(e.reason)
-            && (okDate || (e.expires === undefined && nonEmpty(e.tracking)))
-            && (e.tracking === undefined || nonEmpty(e.tracking))
-            && (e.expires === undefined || okDate);
-          if (!ok) errors.push(`profile.knownRed[${i}] must have test, reason and expires (YYYY-MM-DD) or tracking`);
-        });
-      }
-    }
-    if ('redProofShapesWithoutOrchestrator' in snap.profile) {
-      const rs = snap.profile.redProofShapesWithoutOrchestrator;
-      if (!Array.isArray(rs) || !rs.every(isNonEmptyString)) {
-        errors.push('profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings');
-      }
-    }
-  }
-  if ('runSteps' in snap) errors.push(...stepListErrors(snap.runSteps, 'runSteps'));
-  // probe is load-bearing for chooseEntry (entry mode) and assembleArgs' capabilities
-  // (pluginVersion, phase0Hooks) — a snapshot silently missing it planned pre-entered
-  // without any signal (observation a0d31e5b). Required, unlike profile.
-  if (typeof snap.probe !== 'object' || snap.probe === null || Array.isArray(snap.probe)) {
-    errors.push('probe must be an object');
-  }
-  return errors.length ? { ok: false, errors } : { ok: true };
-}
 
-/**
- * compareVersions(a, b) -> -1 | 0 | 1 | null
- * Compares two 'x.y.z' strings. Returns null when either is not that shape.
- */
-export function compareVersions(a, b) {
-  const re = /^\d+\.\d+\.\d+$/;
-  if (typeof a !== 'string' || typeof b !== 'string' || !re.test(a) || !re.test(b)) return null;
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
-  for (let i = 0; i < 3; i++) {
-    if (pa[i] > pb[i]) return 1;
-    if (pa[i] < pb[i]) return -1;
-  }
-  return 0;
-}
 
 /**
  * probeFrom({pluginRoot, pluginJsonText, subagentStartText, phaseGuardText, settings, serverCompat, mcpServerKey})
@@ -1456,8 +1076,6 @@ export function missingNoteDeferrals(snap) {
   };
 }
 
-export const worktreeKey = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-
 /**
  * worktreeConflicts(items, otherRuns) -> string[]: one refusal per planned worktree path (normalized,
  * case-insensitive) or branch (case-insensitive) that another open run records in its hints.
@@ -1778,34 +1396,8 @@ function buildWorktreesToCreate(snap, args, mode) {
   return list;
 }
 
-/**
- * buildPlanDoc(snap, opts) -> {ok:true, doc} | {ok:false, refused:boolean, errors, doc?}
- * opts = {now, maxItems=5, mode='auto', entry='auto', method?, scratchpad, altitudeSafe?}
- * opts.altitudeSafe === true sets args.altitudeSafe true (implement-wave then returns the scrubbed
- * altitude-safe result); otherwise args carries no altitudeSafe key.
- * Runs the whole pipeline: validateSnapshot -> crossRunDeferrals -> chooseMode/chooseEntry ->
- * deriveStages -> frontier -> resourceDeferrals -> orderItems -> applyCap -> lockSourceDeferrals ->
- * assembleArgs -> worktreeConflicts -> size check.
- */
-export function buildPlanDoc(snap, opts = {}) {
-  const { now, maxItems = 5, mode: modeReq = 'auto', entry: entryReq = 'auto', method: methodReq, scratchpad, worktree, branch, altitudeSafe } = opts;
-
-  const snapCheck = validateSnapshot(snap);
-  if (!snapCheck.ok) {
-    return { ok: false, refused: false, errors: snapCheck.errors };
-  }
-
-  snap = resolveSnapshotRefs(snap);
-  // Cross-run: a candidate another open run holds, or whose files a member of one claims, leaves the pipeline.
-  const crossRun = crossRunDeferrals(snap);
-  snap = crossRun.snap;
-  // Missing orchestrator note: a queue candidate lacking a required note only the orchestrator writes waits for it.
-  const missingNote = missingNoteDeferrals(snap);
-  snap = missingNote.snap;
-  const probe = snap.probe || {};
-  const profile = snap.profile || {};
-  const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
-
+// The derived stages of every candidate, keyed by candidate id.
+function deriveStagesById(snap) {
   const derivedById = {};
   for (const c of snap.candidates || []) {
     const schemaEntry = (snap.schemas || {})[c.id];
@@ -1815,11 +1407,11 @@ export function buildPlanDoc(snap, opts = {}) {
       features: snap.features || []
     });
   }
+  return derivedById;
+}
 
-  const mode = chooseMode(snap, modeReq);
-  const entryMode = chooseEntry(probe, entryReq);
-  const sharedFileWarnings = sharedFileEdgeWarnings(snap, mode);
-
+// The refusals that stop a plan before any item is admitted, in report order.
+function planGuardErrors(probe, profile, { entryReq, methodReq, missingFeats, mode, scratchpad, worktree, branch }) {
   const guardErrors = [];
   // D8: a server the plugin cannot drive (not 4.x, or without seats) stops the run in both methods.
   if (typeof probe.serverCompat === 'string' && probe.serverCompat !== '') {
@@ -1828,15 +1420,12 @@ export function buildPlanDoc(snap, opts = {}) {
   if (entryReq === 'seat' && !probe.phase0Hooks) {
     guardErrors.push('seat entry requires phase0Hooks');
   }
-  const feats = new Set(snap.features || []);
-  const requiredFeats = REQUIRED_FEATURES;
-  const missingFeats = requiredFeats.filter((f) => !feats.has(f));
   if (methodReq === 'A' && missingFeats.length) {
     guardErrors.push(`server lacks ${missingFeats[0]}; front door must use its fallback`);
   }
 
   // E1 (blocker B1): the project profile's verify commands / searchScope may carry a literal
-  // '<scratchpad>' placeholder (design §3.4) that only --scratchpad substitutes; refuse rather
+  // '<scratchpad>' placeholder (design 3.4) that only --scratchpad substitutes; refuse rather
   // than silently shipping the un-substituted literal into args.
   const verifyList = Array.isArray(profile.verify) ? profile.verify : [];
   const searchScopeList = Array.isArray(profile.searchScope) ? profile.searchScope : [];
@@ -1854,18 +1443,23 @@ export function buildPlanDoc(snap, opts = {}) {
   } else if ((worktree !== undefined || branch !== undefined) && mode !== 'shared') {
     guardErrors.push('plan: --worktree/--branch apply to --mode shared only');
   }
+  return guardErrors;
+}
 
-  if (guardErrors.length) {
-    return { ok: false, refused: true, errors: guardErrors };
-  }
-
+// The method the run uses when none was requested: A when the server has every required feature, else B.
+function chooseMethod(methodReq, missingFeats) {
   const degradations = [];
   let method = methodReq;
   if (!method) {
     method = missingFeats.length === 0 ? 'A' : 'B';
     if (method === 'B') degradations.push(`method B: server lacks ${missingFeats.join(', ')}`);
   }
+  return { method, degradations };
+}
 
+// frontier -> resource deferrals -> topological order -> cap -> lock-source admission.
+// -> {ids, waitsFor, excluded, advisory, deferred}; waitsFor is the frontier's, not yet narrowed to ids.
+function admitFrontier(snap, derivedById, candidatesById, { mode, entryMode, maxItems }) {
   const fr = frontier(snap, derivedById, { mode, entryMode });
 
   const priorityOrdered = [...fr.admitted].sort((a, b) => compareNextOrder(candidatesById.get(a), candidatesById.get(b)));
@@ -1879,7 +1473,19 @@ export function buildPlanDoc(snap, opts = {}) {
   const topoOrdered = orderItems(resourceResult.kept, byIdForOrder, fr.waitsFor);
 
   const capResult = applyCap(topoOrdered, maxItems, fr.waitsFor);
-  const lockResult = lockSourceDeferrals(capResult.kept, derivedById, mode);
+  const lock = lockSourceAdmit(capResult.kept, derivedById, mode, fr.waitsFor);
+  return {
+    ids: lock.ids,
+    waitsFor: fr.waitsFor,
+    excluded: fr.excluded,
+    advisory: resourceResult.advisory,
+    deferred: [...fr.deferred, ...resourceResult.deferred, ...capResult.dropped, ...lock.deferred]
+  };
+}
+
+// lockSourceDeferrals plus its cascade -> {ids, deferred}; ids keeps capKept's order.
+function lockSourceAdmit(capKept, derivedById, mode, waitsFor) {
+  const lockResult = lockSourceDeferrals(capKept, derivedById, mode);
 
   // Cascade: an item waitsFor-ing something lockSourceDeferrals dropped can no longer be
   // scheduled either (a dangling waitsFor target is refused by the B1 core), so it defers too.
@@ -1889,7 +1495,7 @@ export function buildPlanDoc(snap, opts = {}) {
   while (cascadeChanged) {
     cascadeChanged = false;
     for (const id of [...lockKeptSet]) {
-      const waits = fr.waitsFor[id] || [];
+      const waits = waitsFor[id] || [];
       if (waits.some((w) => !lockKeptSet.has(w.item))) {
         lockKeptSet.delete(id);
         cascadeDropped.push({ id, reason: 'no planning stage for lock keys' });
@@ -1897,106 +1503,47 @@ export function buildPlanDoc(snap, opts = {}) {
       }
     }
   }
-  const finalIds = capResult.kept.filter((id) => lockKeptSet.has(id));
+  return { ids: capKept.filter((id) => lockKeptSet.has(id)), deferred: [...lockResult.deferred, ...cascadeDropped] };
+}
 
-  // Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked, and the
-  // scope parent's review seat too when the run can end in its feature review (snapshot ancestorSchema).
-  const dispatchErrors = finalIds.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
-  if (finalIds.length) dispatchErrors.push(...featureReviewDispatchErrors(snap));
-  if (dispatchErrors.length) {
-    return { ok: false, refused: true, errors: dispatchErrors };
-  }
+// Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked, and the
+// scope parent's review seat too when the run can end in its feature review (snapshot ancestorSchema).
+function planDispatchErrors(snap, ids, derivedById) {
+  const dispatchErrors = ids.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
+  if (ids.length) dispatchErrors.push(...featureReviewDispatchErrors(snap));
+  return dispatchErrors;
+}
 
-  const allDeferred = [
-    ...crossRun.deferred,
-    ...missingNote.deferred,
-    ...fr.deferred,
-    ...resourceResult.deferred,
-    ...capResult.dropped,
-    ...lockResult.deferred,
-    ...cascadeDropped
-  ];
-  const excluded = fr.excluded;
+// Method A pre-assigns every non-inserted seat of the admitted items in one call, so the run's
+// maxActiveSeats (honoured only when a number > 0, like the open op) must cover them all.
+// -> null when the budget holds, else {method, degradation, error}: error set refuses, otherwise the run falls to B.
+function applySeatBudget(method, methodReq, profile, ids, derivedById) {
+  if (method !== 'A') return null;
+  const seatCount = ids.reduce(
+    (sum, id) => sum + ((derivedById[id].stages || []).filter((s) => !(s && s.inserted === true)).length),
+    0
+  );
+  const rb = profile && profile.runBudget;
+  const maxSeats = rb && typeof rb === 'object' && typeof rb.maxActiveSeats === 'number' ? rb.maxActiveSeats : undefined;
+  if (maxSeats === undefined || !(maxSeats > 0) || !(maxSeats < seatCount)) return null;
+  const text = `runBudget.maxActiveSeats ${maxSeats} < ${seatCount} schema seats`;
+  if (methodReq === 'A') return { method, degradation: null, error: `${text}: Method A pre-assigns every seat; use --method B` };
+  return { method: 'B', degradation: `method B: ${text}`, error: null };
+}
 
-  if (finalIds.length === 0) {
-    // args is null (no items admitted), so this is the only place the deferral reasons survive -
-    // meta carries them here even though the non-empty-run meta shape leaves `deferred` to args.
-    const zeroRunWarnings = [];
-    for (const ex of excluded) {
-      const w = (derivedById[ex.id] && derivedById[ex.id].warnings) || [];
-      zeroRunWarnings.push(...w);
-    }
-    const doc = {
-      contract: PLAN_DOC_CONTRACT,
-      args: null,
-      meta: {
-        method,
-        featureBaseSha: (snap.git && snap.git.originMain) || null,
-        worktreesToCreate: [],
-        excluded,
-        deferred: allDeferred,
-        warnings: [...zeroRunWarnings, ...sharedFileWarnings],
-        estAgents: 0,
-        sizeGuideline: probe.workflowSizeGuideline ?? null,
-        degradations,
-        inRunEdges: [],
-        advisoryResources: resourceResult.advisory
-      }
-    };
-    return { ok: false, refused: true, errors: ['no items admitted'], doc };
-  }
-
-  // Method A pre-assigns every non-inserted seat of the admitted items in one call, so the run's
-  // maxActiveSeats (honoured only when a number > 0, like the open op) must cover them all.
-  if (method === 'A') {
-    const seatCount = finalIds.reduce(
-      (sum, id) => sum + ((derivedById[id].stages || []).filter((s) => !(s && s.inserted === true)).length),
-      0
-    );
-    const rb = profile && profile.runBudget;
-    const maxSeats = rb && typeof rb === 'object' && typeof rb.maxActiveSeats === 'number' ? rb.maxActiveSeats : undefined;
-    if (maxSeats !== undefined && maxSeats > 0 && maxSeats < seatCount) {
-      const text = `runBudget.maxActiveSeats ${maxSeats} < ${seatCount} schema seats`;
-      if (methodReq === 'A') {
-        return { ok: false, refused: true, errors: [`${text}: Method A pre-assigns every seat; use --method B`] };
-      }
-      method = 'B';
-      degradations.push(`method B: ${text}`);
-    }
-  }
-
-  const filteredWaitsFor = {};
-  for (const id of finalIds) filteredWaitsFor[id] = fr.waitsFor[id] || [];
-
-  const planned = { ids: finalIds, waitsFor: filteredWaitsFor, derivedById, deferred: allDeferred };
-  const args = assembleArgs(snap, planned, {
-    now,
-    runId: buildRunId(now, candidatesById.get(finalIds[0])),
-    mode,
-    entryMode,
-    probe,
-    profile,
-    scratchpad,
-    worktree,
-    branch
-  });
-  if (altitudeSafe === true) args.altitudeSafe = true;
-  const inUse = worktreeConflicts(args.items, snap.otherRuns);
-  if (inUse.length) return { ok: false, refused: true, errors: inUse };
-
+// Excluded items (e.g. a resumed item with zero derived stages) still carry a warning worth
+// surfacing even though they never reach items[].
+function excludedWarnings(excluded, derivedById) {
   const warnings = [];
-  for (const id of finalIds) {
-    warnings.push(...(derivedById[id].warnings || []));
-    degradations.push(...(derivedById[id].degradations || []));
-  }
-  // Excluded items (e.g. a resumed item with zero derived stages) still carry a warning worth
-  // surfacing even though they never reach items[].
   for (const ex of excluded) {
     const w = (derivedById[ex.id] && derivedById[ex.id].warnings) || [];
     warnings.push(...w);
   }
+  return warnings;
+}
 
-  warnings.push(...sharedFileWarnings);
+function profileWarnings(profile, now) {
+  const warnings = [];
   if (profile && typeof profile === 'object' && 'defaultModels' in profile) {
     warnings.push("profile.defaultModels is ignored: stage model and effort come from the seat's declared dispatch");
   }
@@ -2011,70 +1558,172 @@ export function buildPlanDoc(snap, opts = {}) {
   if (profile && typeof profile === 'object' && 'postRun' in profile) {
     warnings.push('profile.postRun is ignored: declare the steps as run_steps in config.yaml (removed in 5.0)');
   }
+  return warnings;
+}
 
-  const estAgents = finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0);
-  const worktreesToCreate = buildWorktreesToCreate(snap, args, mode);
-
-  const inRunEdges = [];
-  for (const id of finalIds) {
-    for (const w of filteredWaitsFor[id] || []) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
-  }
-
-  const scopeSchema = snap.ancestorSchema && snap.ancestorSchema.status === 'ok' ? snap.ancestorSchema : null;
+// One fallback line per distinct note-purpose fallback of the admitted items' types and the scope parent's.
+function purposeFallbackLines(snap, items, scopeSchema) {
   const purposeFallbacks = [];
   const fallbackSeen = new Set();
   const noteFallbacks = (type, notes) => {
     const line = fallbackLine(type, resolveNotePurposes(notes).fallbacks);
     if (line && !fallbackSeen.has(line)) { fallbackSeen.add(line); purposeFallbacks.push(line); }
   };
-  for (const it of args.items) {
+  for (const it of items) {
     const sch = (snap.schemas && snap.schemas[it.id]) || {};
     noteFallbacks(it.type, sch.notes);
   }
   if (scopeSchema) noteFallbacks(scopeSchema.type || 'scope', scopeSchema.notes);
+  return purposeFallbacks;
+}
 
-  const doc = {
-    contract: PLAN_DOC_CONTRACT,
-    args,
-    meta: {
-      method,
-      featureBaseSha: (snap.git && snap.git.originMain) || null,
-      worktreesToCreate,
-      excluded,
-      warnings,
-      estAgents,
-      sizeGuideline: probe.workflowSizeGuideline ?? null,
-      degradations,
-      inRunEdges,
-      advisoryResources: resourceResult.advisory,
-      lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
-      // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
-      review: normalizeReview(profile.review),
-      postRun: normalizePostRun(selectRunSteps(snap)),
-      // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
-      scopeId: snap.ancestorId || null,
-      // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
-      ...(scopeSchema ? { scopeNotePurposes: resolveNotePurposes(scopeSchema.notes).keys } : {}),
-      purposeFallbacks,
-      runBudget: profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)
-        ? profile.runBudget
-        : null,
-      // The probe's allow-rule findings, read by the planned launch report's needs line.
-      ...(probe.allow && typeof probe.allow === 'object' && !Array.isArray(probe.allow) ? { allow: { ...probe.allow } } : {})
-    }
+// The meta keys both plan docs carry. deferred is passed only for a zero-item plan: with items admitted the
+// deferrals live in args, and the key is absent from meta.
+function planMeta({ method, snap, probe, worktreesToCreate, excluded, deferred, warnings, estAgents, degradations, inRunEdges, advisoryResources }) {
+  return {
+    method,
+    featureBaseSha: (snap.git && snap.git.originMain) || null,
+    worktreesToCreate,
+    excluded,
+    ...(deferred !== undefined ? { deferred } : {}),
+    warnings,
+    estAgents,
+    sizeGuideline: probe.workflowSizeGuideline ?? null,
+    degradations,
+    inRunEdges,
+    advisoryResources
   };
+}
 
-  const size = Buffer.byteLength(JSON.stringify(doc), 'utf8');
-  if (size > PLAN_DOC_MAX_BYTES) {
-    return {
-      ok: false,
-      refused: true,
-      errors: [`plan exceeds size cap (${size} > ${PLAN_DOC_MAX_BYTES}); use a smaller --max-items`],
-      doc
-    };
+// The meta keys only a plan with admitted items carries.
+function runMetaTail(snap, profile, probe, args, scopeSchema, purposeFallbacks) {
+  return {
+    lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
+    // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
+    review: normalizeReview(profile.review),
+    postRun: normalizePostRun(selectRunSteps(snap)),
+    // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
+    scopeId: snap.ancestorId || null,
+    // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
+    ...(scopeSchema ? { scopeNotePurposes: resolveNotePurposes(scopeSchema.notes).keys } : {}),
+    purposeFallbacks,
+    runBudget: profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)
+      ? profile.runBudget
+      : null,
+    // The probe's allow-rule findings, read by the planned launch report's needs line.
+    ...(probe.allow && typeof probe.allow === 'object' && !Array.isArray(probe.allow) ? { allow: { ...probe.allow } } : {})
+  };
+}
+
+/**
+ * buildPlanDoc(snap, opts) -> {ok:true, doc} | {ok:false, refused:boolean, errors, doc?}
+ * opts = {now, maxItems=5, mode='auto', entry='auto', method?, scratchpad, altitudeSafe?}
+ * opts.altitudeSafe === true sets args.altitudeSafe true (implement-wave then returns the scrubbed
+ * altitude-safe result); otherwise args carries no altitudeSafe key.
+ * Runs the whole pipeline, one private helper per phase: validateSnapshot -> crossRunDeferrals ->
+ * missingNoteDeferrals -> deriveStagesById -> chooseMode/chooseEntry -> planGuardErrors -> chooseMethod ->
+ * admitFrontier (frontier, resourceDeferrals, orderItems, applyCap, lockSourceAdmit) -> planDispatchErrors ->
+ * applySeatBudget -> assembleArgs -> worktreeConflicts -> planMeta/runMetaTail -> size check.
+ */
+export function buildPlanDoc(snap, opts = {}) {
+  const { now, maxItems = 5, mode: modeReq = 'auto', entry: entryReq = 'auto', method: methodReq, scratchpad, worktree, branch, altitudeSafe } = opts;
+  const snapCheck = validateSnapshot(snap);
+  if (!snapCheck.ok) return { ok: false, refused: false, errors: snapCheck.errors };
+
+  snap = resolveSnapshotRefs(snap);
+  // Cross-run: a candidate another open run holds, or whose files a member of one claims, leaves the pipeline.
+  const crossRun = crossRunDeferrals(snap);
+  snap = crossRun.snap;
+  // Missing orchestrator note: a queue candidate lacking a required note only the orchestrator writes waits for it.
+  const missingNote = missingNoteDeferrals(snap);
+  snap = missingNote.snap;
+  const probe = snap.probe || {};
+  const profile = snap.profile || {};
+  const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
+  const derivedById = deriveStagesById(snap);
+
+  const mode = chooseMode(snap, modeReq);
+  const entryMode = chooseEntry(probe, entryReq);
+  const sharedFileWarnings = sharedFileEdgeWarnings(snap, mode);
+  const feats = new Set(snap.features || []);
+  const missingFeats = REQUIRED_FEATURES.filter((f) => !feats.has(f));
+  const guardErrors = planGuardErrors(probe, profile, { entryReq, methodReq, missingFeats, mode, scratchpad, worktree, branch });
+  if (guardErrors.length) return { ok: false, refused: true, errors: guardErrors };
+  const chosen = chooseMethod(methodReq, missingFeats);
+  let method = chosen.method;
+  const degradations = chosen.degradations;
+  const admit = admitFrontier(snap, derivedById, candidatesById, { mode, entryMode, maxItems });
+  const finalIds = admit.ids;
+  const dispatchErrors = planDispatchErrors(snap, finalIds, derivedById);
+  if (dispatchErrors.length) return { ok: false, refused: true, errors: dispatchErrors };
+  const deferred = [...crossRun.deferred, ...missingNote.deferred, ...admit.deferred];
+  const excluded = admit.excluded;
+  const metaArgs = { snap, probe, excluded, degradations, advisoryResources: admit.advisory };
+  if (finalIds.length === 0) {
+    // args is null (no items admitted), so this is the only place the deferral reasons survive -
+    // meta carries them here even though the non-empty-run meta shape leaves `deferred` to args.
+    const warnings = [...excludedWarnings(excluded, derivedById), ...sharedFileWarnings];
+    const meta = planMeta({ ...metaArgs, method, worktreesToCreate: [], deferred, warnings, estAgents: 0, inRunEdges: [] });
+    return { ok: false, refused: true, errors: ['no items admitted'], doc: { contract: PLAN_DOC_CONTRACT, args: null, meta } };
   }
 
-  return { ok: true, doc };
+  const seatBudget = applySeatBudget(method, methodReq, profile, finalIds, derivedById);
+  if (seatBudget && seatBudget.error) return { ok: false, refused: true, errors: [seatBudget.error] };
+  if (seatBudget) {
+    method = seatBudget.method;
+    degradations.push(seatBudget.degradation);
+  }
+
+  const waitsFor = {};
+  for (const id of finalIds) waitsFor[id] = admit.waitsFor[id] || [];
+  const planned = { ids: finalIds, waitsFor, derivedById, deferred };
+  const runId = buildRunId(now, candidatesById.get(finalIds[0]));
+  const args = assembleArgs(snap, planned, { now, runId, mode, entryMode, probe, profile, scratchpad, worktree, branch });
+  if (altitudeSafe === true) args.altitudeSafe = true;
+  const inUse = worktreeConflicts(args.items, snap.otherRuns);
+  if (inUse.length) return { ok: false, refused: true, errors: inUse };
+  const warnings = [];
+  for (const id of finalIds) {
+    warnings.push(...(derivedById[id].warnings || []));
+    degradations.push(...(derivedById[id].degradations || []));
+  }
+  warnings.push(...excludedWarnings(excluded, derivedById), ...sharedFileWarnings, ...profileWarnings(profile, now));
+
+  const scopeSchema = snap.ancestorSchema && snap.ancestorSchema.status === 'ok' ? snap.ancestorSchema : null;
+  const meta = {
+    ...planMeta({
+      ...metaArgs,
+      method,
+      worktreesToCreate: buildWorktreesToCreate(snap, args, mode),
+      warnings,
+      estAgents: finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0),
+      inRunEdges: inRunEdgesOf(finalIds, waitsFor)
+    }),
+    ...runMetaTail(snap, profile, probe, args, scopeSchema, purposeFallbackLines(snap, args.items, scopeSchema))
+  };
+  const doc = { contract: PLAN_DOC_CONTRACT, args, meta };
+  return sizeCapRefusal(doc) || { ok: true, doc };
+}
+
+// The in-run waitsFor edges of the admitted items, as plan edges.
+function inRunEdgesOf(ids, waitsFor) {
+  const inRunEdges = [];
+  for (const id of ids) {
+    for (const w of waitsFor[id] || []) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
+  }
+  return inRunEdges;
+}
+
+// The refusal for a plan doc over the size cap, or null.
+function sizeCapRefusal(doc) {
+  const size = Buffer.byteLength(JSON.stringify(doc), 'utf8');
+  if (size <= PLAN_DOC_MAX_BYTES) return null;
+  return {
+    ok: false,
+    refused: true,
+    errors: [`plan exceeds size cap (${size} > ${PLAN_DOC_MAX_BYTES}); use a smaller --max-items`],
+    doc
+  };
 }
 
 /**

@@ -95,7 +95,7 @@ services:
     environment:
       DATABASE_PATH: /app/data/current-tasks.db
       MCP_TRANSPORT: http
-      # Bind stays 0.0.0.0 inside the container by design — Docker's port-publish mechanism
+      # Bind stays 0.0.0.0 inside the container by design — the container runtime's port-publish mechanism
       # requires it. Loopback safety comes from the `ports:` mapping below, NOT this value.
       # Do not change this to 127.0.0.1 — see runtime-config.md "Loopback footgun".
       MCP_HTTP_HOST: 0.0.0.0

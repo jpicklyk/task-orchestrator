@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -127,9 +128,18 @@ class EffectiveConfigResolverTest {
                             notes = listOf(NoteSchemaEntry(key = "bug-fix-note", role = Role.QUEUE))
                         )
                 ),
-            traits = mapOf("trait-a" to listOf(NoteSchemaEntry(key = "trait-a-per-root-note", role = Role.QUEUE))),
-            traitResources = mapOf("trait-a" to listOf(ResourceRequirement(key = "per-root-resource"))),
-            traitDispatch = mapOf("trait-a" to mapOf(Role.WORK to DispatchProfile(agent = "per-root-agent"))),
+            traits =
+                traitDefinitionsOf(
+                    notes = mapOf("trait-a" to listOf(NoteSchemaEntry(key = "trait-a-per-root-note", role = Role.QUEUE))),
+                    dispatch =
+                        mapOf(
+                            "trait-a" to mapOf(Role.WORK to DispatchProfile(agent = "per-root-agent"))
+                        ),
+                    resources =
+                        mapOf(
+                            "trait-a" to listOf(ResourceRequirement(key = "per-root-resource"))
+                        )
+                ),
             resourceRegistry =
                 mapOf(
                     "shared-key" to

@@ -1,7 +1,7 @@
 // run-kernel.mjs - the definitions both sides of a run share: the planner (run-planner-lib.mjs) and the
 // run side (run-exec-lib.mjs, lib/run-verify.mjs, run-exec.mjs and the run helper's step command). Each reads
 // a plan or a served schema the same way here: a note's served owner and its review lane seat, which declared
-// run steps apply, and the resolved plan with its items, stages and roots.
+// run steps apply, the worktree path key, and the resolved plan with its items, stages and roots.
 //
 // Pure: no imports, no I/O, no clock.
 
@@ -122,12 +122,15 @@ export function resolvePlan(core, doc) {
 
 export function findItem(plan, idOrShort) {
   const found = plan.items.find((it) => it.id === idOrShort || it.short === idOrShort)
-  if (!found) throw new Error(`unknown item ${idOrShort}`)
+  if (!found) throw new Error(`invalid args: unknown item ${idOrShort}`)
   return found
 }
 
 export function findStage(item, seat) {
   const stage = item.stages.find((s) => s.seat === seat)
-  if (!stage) throw new Error(`unknown seat ${seat} for ${item.short}`)
+  if (!stage) throw new Error(`invalid args: unknown seat ${seat} for ${item.short}`)
   return stage
 }
+
+/** The key two spellings of one worktree path share: forward slashes, no trailing slash, lower case. */
+export const worktreeKey = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();

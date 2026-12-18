@@ -20,6 +20,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.test.StrictConfigCases
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
+import io.github.jpicklyk.mcptask.current.test.orchestratorByTrait
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -351,20 +352,27 @@ class LiveConfigFilesParseTest {
                     )
             )
         for ((trait, notes) in expected) {
-            assertEquals(notes, floor.traits[trait].orEmpty().map(::facts), "floor trait `$trait`")
+            assertEquals(
+                notes,
+                floor.traits[trait]
+                    ?.notes
+                    .orEmpty()
+                    .map(::facts),
+                "floor trait `$trait`"
+            )
         }
-        assertTrue(floor.traitSeats.isEmpty(), "no floor trait declares seats: ${floor.traitSeats}")
-        assertTrue(floor.traitDispatch.isEmpty() && floor.traitDispatchBySeat.isEmpty(), "no floor trait declares dispatch")
-        assertTrue(floor.traitResources.isEmpty(), "no floor trait declares resources: ${floor.traitResources}")
-        assertTrue(floor.traitOrchestrator.isEmpty(), "no floor trait declares an orchestrator binding")
+        assertTrue(floor.traits.values.all { it.seats.isEmpty() }, "no floor trait declares seats: ${floor.traits}")
+        assertTrue(floor.traits.values.all { it.dispatch.isEmpty() && it.dispatchBySeat.isEmpty() }, "no floor trait declares dispatch")
+        assertTrue(floor.traits.values.all { it.resources.isEmpty() }, "no floor trait declares resources: ${floor.traits}")
+        assertTrue(floor.orchestratorByTrait().isEmpty(), "no floor trait declares an orchestrator binding")
         assertTrue(
             floor.traits.values
-                .flatten()
+                .flatMap { it.notes }
                 .all { it.skills.isEmpty() },
             "no floor trait note names a skill"
         )
         for (trait in MECHANISM_TRAITS) {
-            val descriptor = floor.traitDescriptors[trait]
+            val descriptor = floor.traits[trait]?.descriptor
             assertTrue(descriptor?.description != null && descriptor.appliesWhen != null, "`$trait` descriptor: $descriptor")
         }
     }
@@ -403,7 +411,14 @@ class LiveConfigFilesParseTest {
                 "amendments" to NotePurpose.FIX_CYCLE_RULINGS
             )
         for (trait in listOf("reviewed", "story-review")) {
-            assertEquals(reviewed, dogfood.traits[trait].orEmpty().associate { it.key to it.purpose }, "trait `$trait`")
+            assertEquals(
+                reviewed,
+                dogfood.traits[trait]
+                    ?.notes
+                    .orEmpty()
+                    .associate { it.key to it.purpose },
+                "trait `$trait`"
+            )
         }
 
         fun purposeOf(
@@ -412,6 +427,7 @@ class LiveConfigFilesParseTest {
         ): NotePurpose? =
             dogfood.traits
                 .getValue(trait)
+                .notes
                 .single { it.key == key }
                 .purpose
         assertEquals(NotePurpose.CLOSURE_RECORD, purposeOf("session-tracked", "session-tracking"))
@@ -481,7 +497,7 @@ class LiveConfigFilesParseTest {
         val floor = floorLayer().document
         val notes =
             listOf(dogfood, floor).flatMap { document ->
-                document.workItemSchemas.values.flatMap { it.notes } + document.traits.values.flatten()
+                document.workItemSchemas.values.flatMap { it.notes } + document.traits.values.flatMap { it.notes }
             }
 
         val retired =
@@ -492,7 +508,11 @@ class LiveConfigFilesParseTest {
                 retired.filter { it in text }.map { "${note.key}: $it" }
             }
         assertEquals(emptyList<String>(), found.distinct(), "retired line forms")
-        val manifest = dogfood.traits.getValue("needs-test-author").single { it.key == "test-manifest" }
+        val manifest =
+            dogfood.traits
+                .getValue("needs-test-author")
+                .notes
+                .single { it.key == "test-manifest" }
         assertTrue("not covered: <reason>" in manifest.guidance.orEmpty(), "test-manifest coverage spelling: ${manifest.guidance}")
     }
 

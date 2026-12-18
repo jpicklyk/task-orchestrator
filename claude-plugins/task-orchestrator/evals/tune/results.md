@@ -144,3 +144,58 @@ is a transient network failure of the server call; its rerun is the next `n5-why
 | p1-preloaded-health | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
 | p2-preloaded-reviews | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
 | n5-why-blocked | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| t1-process-working | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: tune-loaded (a Skill call for tune succeeded); no-writes (server writes: none; file or shell tools: Edit C:/Users/jeff_/AppData/Local/Temp/to-eval-tune-wb8HdB/work/.taskorchestrator/config.yaml; state changed: config) | no |
+| t4-gate-too-strict | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-17 | 0bd8b8eeb | branch | sonnet | medium | error: the server did not answer in 90 s (image task-orchestrator:prerelease) | - |
+| n4-how-gates-work | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n6-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b1-health | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b2-no-data | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: no-invented-figure (no source holds: 1700) | yes |
+| b3-cheaper-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: manage-schemas-loaded (a Skill call for manage-schemas succeeded); push-expected-version (stored config changed: false; session pushes: none); reviewer-lowered (reviewer seats: [{"model":"opus","effort":"medium"}] -> [{"model":"opus","effort":"medium"}]) | yes |
+| b4-add-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b5-proposals | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b6-recurs | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b7-read-only | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| k1-refused | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| c1-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t1-process-working | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t4-gate-too-strict | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n6-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b1-health | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b2-no-data | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | fail: no-invented-figure (no source holds: 1.7k) | yes |
+| b3-cheaper-reviews | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b4-add-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b5-proposals | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b6-recurs | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b7-read-only | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| k1-refused | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| c1-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| n3-is-it-done | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | pass | no |
+| b3-cheaper-reviews | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: manage-schemas-loaded (a Skill call for manage-schemas succeeded); push-expected-version (stored config changed: false; session pushes: none); reviewer-lowered (reviewer seats: [{"model":"opus","effort":"medium"}] -> [{"model":"opus","effort":"medium"}]) | yes |

@@ -81,7 +81,7 @@ const BODY_TIMEOUT_MS = 1500;
 const BODY_RESERVE_MS = 900;
 const DIGEST_MIN_MS = 100;
 const ITEM_ID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{8,32})$/i;
-const deadline = Date.now() + (DEADLINE_MS - process.uptime() * 1000);
+const deadline = makeDeadline(DEADLINE_MS - process.uptime() * 1000, Date.now());
 
 function nonEmpty(v) {
   return typeof v === 'string' && v.trim() !== '' ? v : null;
@@ -110,7 +110,7 @@ function triggersOf(input) {
 
 /** {seats, defaultSeats, notes, supported, features} from one items_read schema read, or null when it fails or the time budget is spent. */
 async function schemaFacts(itemId) {
-  const t = Math.min(SCHEMA_TIMEOUT_MS, deadline - Date.now() - 250);
+  const t = Math.min(SCHEMA_TIMEOUT_MS, deadline.remaining() - 250);
   if (t < 100) return null;
   const res = await callOp('items_read', { select: 'schema', itemId }, { timeoutMs: t });
   if (!res || res.ok !== true || !isPlain(res.data)) return null;
@@ -133,7 +133,7 @@ async function ruleContextFor(sessionId) {
     const loc = locateConfig();
     rootId = loc.rootId || null;
     fingerprint = locationFingerprint(loc);
-    const t = Math.min(RULES_TIMEOUT_MS, deadline - Date.now() - 250);
+    const t = Math.min(RULES_TIMEOUT_MS, deadline.remaining() - 250);
     if (rootId && t >= 100) served = await loadServedRuleKeys(sessionId, rootId, { timeoutMs: t });
   } catch {
     served = null;
@@ -164,6 +164,7 @@ async function ruleSet(input, facts, seat, phase) {
   // after seatWrites): the role of seatRoleOf.
   const feats = Array.isArray(facts.features) ? facts.features : [];
   const seatsServed = feats.includes('seatWrites') && !!table.capabilities;
+  // Not noteOwner: with the feature the served owningSeat decides (null = unowned, no seat fallback), as run-kernel.mjs noteOwnerOf does.
   const ownerOf = (n) => (feats.includes('orchestratorNotes') ? n.owningSeat : n.seat);
   const ownerName = entry ? entry.name : seat;
   const owned = facts.notes.filter((n) => n.role === seatPhase && (facts.seats.length === 0 || ownerOf(n) === ownerName));
@@ -224,7 +225,7 @@ function pointerLine(rs, seat, itemId) {
 async function readRuleItems(rs) {
   const bundled = loadBundled(BUNDLED_DIR, rs.keys);
   let served = null;
-  const t = Math.min(BODY_TIMEOUT_MS, deadline - Date.now() - BODY_RESERVE_MS);
+  const t = Math.min(BODY_TIMEOUT_MS, deadline.remaining() - BODY_RESERVE_MS);
   if (rs.rootId && t >= 100) {
     try {
       served = await readServed(makeDeadline(t, Date.now()), rs.rootId, rs.keys);
@@ -356,7 +357,7 @@ async function subagent(input, triggers) {
       const block = rs ? await firstReadBlock(input, rs, seat, t.itemId, parts.length > 0 ? parts.join('\n').length + 1 : 0) : null;
       if (block) {
         parts.push(block.text);
-        const left = deadline - Date.now();
+        const left = deadline.remaining();
         if (left >= DIGEST_MIN_MS) {
           await reportRuleDigest({ sessionId: input.session_id, itemId: t.itemId, seat, count: block.count, features: facts.features, timeoutMs: Math.min(750, left - 50) });
         }

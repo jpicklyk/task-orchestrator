@@ -48,7 +48,7 @@ object TestConfigResolver {
     fun documentOf(
         schemas: Map<String, WorkItemSchema>,
         traits: Map<String, List<NoteSchemaEntry>> = emptyMap(),
-    ): ConfigDocument = ConfigDocument(workItemSchemas = schemas, traits = traits)
+    ): ConfigDocument = ConfigDocument(workItemSchemas = schemas, traits = traitDefinitionsOf(notes = traits))
 
     /**
      * [resolver] with type-key validation switched off (`availableTypes` is always empty, so creates and patches

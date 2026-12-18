@@ -10,7 +10,6 @@ import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
 import io.github.jpicklyk.mcptask.current.model.note.requiredEntries
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
-import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 
 /** What [ConfigValidator] found: [errors] reject the document, [warnings] never do. Both are in a stable order. */
 data class ConfigValidationResult(
@@ -153,415 +152,9 @@ class ConfigValidator(
         serverLayer: ConfigLayer?,
         servedRuleKeys: Set<String>,
     ): List<ConfigViolation> {
-        val document = parsed.document
         val root = parsed.rawRoot ?: return emptyList()
-        val serverDocument = serverLayer?.document
-        val out = mutableListOf<ConfigViolation>()
-
-        val rawSchemas = root["work_item_schemas"] as? Map<*, *>
-        val rawTraits = root["traits"] as? Map<*, *>
-        val schemas = document.workItemSchemas.filterKeys { rawSchemas?.containsKey(it) == true }
-        val traits = document.traits.filterKeys { rawTraits?.containsKey(it) == true }
-
-        // Every schema of this document as the gates resolve it: the real trait merge, so a server-layer trait counts.
-        val layers = traitLayers(document, ConfigScope.ROOT, serverLayer)
-        val resolver = TraitResolver(layers)
-        val mergedAll = document.workItemSchemas.mapValues { (name, schema) -> resolver.mergeSchema(schema, emptyList(), name) }
-
-        // Every seat visible to this document. A server trait's seats count only when this document does not declare a
-        // trait of that name, and a server schema's only when it does not declare that key: a per-root entry replaces
-        // the server one whole.
-        val visibleSeats: List<SeatDefinition> =
-            document.traitSeats.values.flatten() +
-                mergedAll.values.flatMap { it.seats } +
-                serverDocument
-                    ?.workItemSchemas
-                    .orEmpty()
-                    .filterKeys { it !in document.workItemSchemas }
-                    .values
-                    .flatMap { it.seats } +
-                serverDocument
-                    ?.traitSeats
-                    .orEmpty()
-                    .filterKeys { it !in document.traits }
-                    .values
-                    .flatten()
-        val hereTraitScope = "which no schema or trait here or in the server config declares"
-
-        fun unownedNoteLabel(
-            note: NoteSchemaEntry,
-            seat: String,
-            scope: String,
-        ): String =
-            "note '${note.key}' (${note.role.name.lowercase()}) names seat '$seat', $scope for the ${note.role.name.lowercase()} phase; no seat owns it"
-
-        // A name in a note's `independent_of` or a seat's `after` that no declared seat carries, once per name.
-        fun <T> undeclaredNameChecks(
-            items: List<T>,
-            rawItems: List<*>?,
-            basePath: Array<String>,
-            listKey: String,
-            field: String,
-            names: (T) -> List<String>,
-            declared: List<SeatDefinition>,
-            reason: (T, String) -> String,
-        ) {
-            items.forEachIndexed { i, item ->
-                val raw = (rawItems?.getOrNull(i) as? Map<*, *>)?.get(field) as? List<*>
-                val seen = HashSet<String>()
-                names(item).forEachIndexed { parsedIndex, name ->
-                    if (name in seen || declared.any { it.name == name }) return@forEachIndexed
-                    seen.add(name)
-                    val j = raw?.indexOf(name)?.takeIf { it >= 0 } ?: parsedIndex
-                    out.add(ConfigViolation(pointer(*basePath, listKey, i.toString(), field, j.toString()), reason(item, name)))
-                }
-            }
-        }
-
-        fun owns(
-            seat: SeatDefinition,
-            notes: List<NoteSchemaEntry>,
-        ): Boolean = OwningSeat.keysOf(seat.name, notes, listOf(seat)).isNotEmpty()
-
-        fun seatChecks(
-            seats: List<SeatDefinition>,
-            rawSeats: List<*>?,
-            basePath: Array<String>,
-        ) {
-            seats.forEachIndexed { i, seat ->
-                val seatPath = arrayOf(*basePath, "seats", i.toString())
-                val rawSeat = rawSeats?.getOrNull(i) as? Map<*, *>
-                // The parser collapses a repeated rule or skill, so a kept entry's index in the parsed list is not its
-                // position in the document: point at its first occurrence in the raw list.
-                val rawRules = rawSeat?.get("rules") as? List<*>
-                val rawSkills = rawSeat?.get("skills") as? List<*>
-                val rulesPath = arrayOf(*seatPath, "rules")
-                val skillsPath = arrayOf(*seatPath, "skills")
-                if (seat.skills == null) {
-                    out.add(
-                        ConfigViolation(
-                            pointer(*seatPath),
-                            "seat '${seat.name}' declares no skills, so it is bound to no skill (decision 0024); list the " +
-                                "skills it works under, or declare skills: [] to bind none"
-                        )
-                    )
-                }
-                seat.rules.orEmpty().forEachIndexed { parsedIndex, rule ->
-                    val j = rawRules?.indexOf(rule)?.takeIf { it >= 0 } ?: parsedIndex
-                    if (rule !in servedRuleKeys) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*rulesPath, j.toString()),
-                                "seat '${seat.name}' names rule '$rule', which this root does not serve"
-                            )
-                        )
-                    }
-                }
-                seat.skills.orEmpty().forEachIndexed { parsedIndex, skill ->
-                    val j = rawSkills?.indexOf(skill)?.takeIf { it >= 0 } ?: parsedIndex
-                    if (skill in servedRuleKeys) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*skillsPath, j.toString()),
-                                "seat '${seat.name}' lists '$skill' under skills, but it is a served rule; consider listing it under rules"
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        fun noteSkillChecks(
-            notes: List<NoteSchemaEntry>,
-            rawNotes: List<*>?,
-            basePath: Array<String>,
-        ) {
-            notes.forEachIndexed { i, note ->
-                val listForm = (rawNotes?.getOrNull(i) as? Map<*, *>)?.get("skill") is List<*>
-                note.skills.forEachIndexed { j, skill ->
-                    if (skill in servedRuleKeys) {
-                        val path =
-                            if (listForm) {
-                                arrayOf(
-                                    *basePath,
-                                    "notes",
-                                    i.toString(),
-                                    "skill",
-                                    j.toString()
-                                )
-                            } else {
-                                arrayOf(*basePath, "notes", i.toString(), "skill")
-                            }
-                        out.add(
-                            ConfigViolation(
-                                pointer(*path),
-                                "note '${note.key}' names skill '$skill', which is a served rule; consider a rule pointer instead"
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        // L1, L2, L7, L8, L9 over schemas.
-        schemas.forEach { (name, schema) ->
-            val base = arrayOf("work_item_schemas", name)
-            val merged = mergedAll.getValue(name)
-            val mergedRequired =
-                merged.notes
-                    .requiredEntries()
-                    .map { it.key }
-                    .toSet()
-            val schemaScope = "which schema '$name' does not declare"
-            val rawSchema = rawSchemas?.get(name) as? Map<*, *>
-            schema.seats.forEachIndexed { i, seat ->
-                if (!owns(seat, merged.notes)) {
-                    out.add(
-                        ConfigViolation(
-                            pointer(*base, "seats", i.toString()),
-                            "seat '${seat.name}' (${seat.phase.name.lowercase()}) owns no ${seat.phase.name.lowercase()}-phase note in schema '$name'"
-                        )
-                    )
-                }
-            }
-            if (merged.seats.isNotEmpty()) {
-                schema.notes.forEachIndexed { i, note ->
-                    // A note the merge makes required is the advisory's (validate), not a lint finding.
-                    if (note.required || note.key in mergedRequired) return@forEachIndexed
-                    val label = note.seat
-                    if (label == null) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*base, "notes", i.toString()),
-                                "optional note '${note.key}' has no seat although schema '$name' declares seats; no seat owns it"
-                            )
-                        )
-                    } else if (OwningSeat.of(note, merged.seats) == null) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*base, "notes", i.toString()),
-                                unownedNoteLabel(note, label, schemaScope)
-                            )
-                        )
-                    }
-                }
-                undeclaredNameChecks(schema.notes, rawSchema?.get("notes") as? List<*>, base, "notes", "independent_of", {
-                    it.independentOf
-                }, merged.seats) { note, seatName ->
-                    "note '${note.key}' is independent_of seat '$seatName', $schemaScope; the independence check skips it"
-                }
-                undeclaredNameChecks(schema.seats, rawSchema?.get("seats") as? List<*>, base, "seats", "after", {
-                    it.after
-                }, merged.seats) { seat, seatName ->
-                    "seat '${seat.name}' lists '$seatName' under after, $schemaScope"
-                }
-            }
-            seatChecks(schema.seats, rawSchema?.get("seats") as? List<*>, base)
-            noteSkillChecks(schema.notes, rawSchema?.get("notes") as? List<*>, base)
-        }
-
-        // A seat whose dispatch resolves without a model or an effort (decision 0024), per type: its type's default_traits
-        // dispatch for the seat (seat override over phase profile), each field it leaves unset or clears taking the seat's.
-        schemas.forEach { (name, schema) ->
-            val merged = mergedAll.getValue(name)
-            if (merged.seats.isEmpty()) return@forEach
-            val traits = TraitResolver.order(emptyList(), schema.defaultTraits)
-            val resolved = resolver.dispatchBySeat(traits, merged.seats, withSeatEntries = true)
-            merged.seats.forEach { seat ->
-                val profile = resolved[seat.phase]?.get(seat.name)
-                val missing =
-                    listOfNotNull(
-                        "model".takeIf { profile?.model == null },
-                        "effort".takeIf { profile?.effort == null },
-                    )
-                if (missing.isEmpty()) return@forEach
-                val ownIndex = schema.seats.indexOfFirst { it.name == seat.name }
-                val own = ownIndex >= 0
-                val supplier = traits.takeUnless { own }?.firstOrNull { trait -> layers.traitSeats(trait).any { it.name == seat.name } }
-                val supplierIndex = supplier?.let { schema.defaultTraits.indexOf(it).toString() }
-                val path =
-                    when {
-                        own -> pointer("work_item_schemas", name, "seats", ownIndex.toString())
-                        supplierIndex != null -> pointer("work_item_schemas", name, "default_traits", supplierIndex)
-                        else -> pointer("work_item_schemas", name)
-                    }
-                val via = if (supplier != null) " (from trait '$supplier')" else ""
-                out.add(
-                    ConfigViolation(
-                        path,
-                        "seat '${seat.name}'$via (${seat.phase.name.lowercase()}) of type '$name' resolves its dispatch without " +
-                            "${missing.joinToString(" or ")}; declare it on the seat entry or in a trait's dispatch, or the run " +
-                            "planner refuses the seat (decision 0024)"
-                    )
-                )
-            }
-        }
-
-        // L1, L2, L7, L8, L9 over traits.
-        traits.forEach { (name, notes) ->
-            val base = arrayOf("traits", name)
-            val seats = document.traitSeats[name].orEmpty()
-            val listing = schemas.filter { name in it.value.defaultTraits }.map { mergedAll.getValue(it.key) }
-            seats.forEachIndexed { i, seat ->
-                if (!owns(seat, notes) && listing.none { owns(seat, it.notes) }) {
-                    out.add(
-                        ConfigViolation(
-                            pointer(*base, "seats", i.toString()),
-                            "seat '${seat.name}' (${seat.phase.name.lowercase()}) owns no ${seat.phase.name.lowercase()}-phase note in trait '$name' or in a schema here that lists it"
-                        )
-                    )
-                }
-            }
-            val rawTrait = rawTraits?.get(name) as? Map<*, *>
-            if (seats.isNotEmpty()) {
-                notes.forEachIndexed { i, note ->
-                    val label = note.seat
-                    if (label == null && !note.required) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*base, "notes", i.toString()),
-                                "optional note '${note.key}' has no seat although trait '$name' declares seats; no seat owns it"
-                            )
-                        )
-                    }
-                    if (label != null && (!note.required || listing.isEmpty()) && OwningSeat.of(note, visibleSeats) == null) {
-                        out.add(
-                            ConfigViolation(
-                                pointer(*base, "notes", i.toString()),
-                                unownedNoteLabel(note, label, hereTraitScope)
-                            )
-                        )
-                    }
-                }
-                undeclaredNameChecks(notes, rawTrait?.get("notes") as? List<*>, base, "notes", "independent_of", {
-                    it.independentOf
-                }, visibleSeats) { note, seatName ->
-                    "note '${note.key}' is independent_of seat '$seatName', $hereTraitScope; the independence check skips it"
-                }
-                undeclaredNameChecks(
-                    seats,
-                    rawTrait?.get("seats") as? List<*>,
-                    base,
-                    "seats",
-                    "after",
-                    { it.after },
-                    visibleSeats
-                ) { seat, seatName ->
-                    "seat '${seat.name}' lists '$seatName' under after, $hereTraitScope"
-                }
-            }
-            seatChecks(seats, rawTrait?.get("seats") as? List<*>, base)
-            noteSkillChecks(notes, rawTrait?.get("notes") as? List<*>, base)
-            // L6
-            if (document.traitDescriptors[name]?.appliesWhen.isNullOrBlank()) {
-                out.add(ConfigViolation(pointer(*base), "trait '$name' has no applies_when; say when the trait should be applied"))
-            }
-        }
-
-        // Trait dispatch seat overrides: phase-strict, no orchestrator exception (TraitResolver applies one only to a seat
-        // declared for that phase).
-        document.traitDispatchBySeat.forEach { (trait, byPhase) ->
-            if (rawTraits?.containsKey(trait) != true) return@forEach
-            byPhase.forEach { (phase, bySeat) ->
-                bySeat.keys.forEach { seat ->
-                    if (visibleSeats.none { it.name == seat && it.phase == phase }) {
-                        val phaseName = phase.name.lowercase()
-                        out.add(
-                            ConfigViolation(
-                                pointer("traits", trait, "dispatch", phaseName, "seats", seat),
-                                "trait '$trait' overrides dispatch for $phaseName seat '$seat', $hereTraitScope for the $phaseName phase; the override never applies"
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        // L3 duplicate guidance, in document order: every schema's notes, then every trait's notes.
-        class Occurrence(
-            val owner: String,
-            val key: String,
-            val path: String,
-            val guidance: String,
-        )
-        val occurrences = mutableListOf<Occurrence>()
-        schemas.forEach { (name, schema) ->
-            schema.notes.forEachIndexed { i, note ->
-                val text = note.guidance?.trim().orEmpty()
-                if (text.isNotEmpty()) {
-                    occurrences.add(Occurrence(name, note.key, pointer("work_item_schemas", name, "notes", i.toString(), "guidance"), text))
-                }
-            }
-        }
-        traits.forEach { (name, notes) ->
-            notes.forEachIndexed { i, note ->
-                val text = note.guidance?.trim().orEmpty()
-                if (text.isNotEmpty()) {
-                    occurrences.add(Occurrence(name, note.key, pointer("traits", name, "notes", i.toString(), "guidance"), text))
-                }
-            }
-        }
-        occurrences.groupBy { it.guidance }.values.filter { it.size > 1 }.forEach { group ->
-            val first = group.first()
-            val others = group.drop(1).joinToString(", ") { "${it.owner}/${it.key}" }
-            out.add(ConfigViolation(first.path, "guidance of '${first.owner}/${first.key}' is identical to that of: $others"))
-        }
-
-        // L4 shadowed type.
-        if (serverDocument != null) {
-            schemas.forEach { (name, schema) ->
-                val server = serverDocument.workItemSchemas[name] ?: return@forEach
-                val differs = mutableListOf<String>()
-                if (schema.lifecycleMode != server.lifecycleMode) differs.add("lifecycle")
-                if (schema.defaultTraits != server.defaultTraits) differs.add("default_traits")
-                if (schema.seats != server.seats) differs.add("seats")
-                if (schema.builds != server.builds) differs.add("builds")
-                noteDiff(schema.notes, server.notes)?.let { differs.add(it) }
-                out.add(
-                    ConfigViolation(
-                        pointer("work_item_schemas", name),
-                        if (differs.isEmpty()) {
-                            "per-root type '$name' shadows an identical server type"
-                        } else {
-                            "per-root type '$name' shadows the server type; differs in: ${differs.joinToString(", ")}"
-                        }
-                    )
-                )
-            }
-
-            // L5 shadowed trait.
-            traits.forEach { (name, notes) ->
-                if (name !in serverDocument.traits) return@forEach
-                val differs = mutableListOf<String>()
-                noteDiff(notes, serverDocument.traits[name].orEmpty())?.let { differs.add(it) }
-                if (document.traitSeats[name].orEmpty() != serverDocument.traitSeats[name].orEmpty()) differs.add("seats")
-                if (document.traitDispatch[name].orEmpty() != serverDocument.traitDispatch[name].orEmpty() ||
-                    document.traitDispatchBySeat[name].orEmpty() != serverDocument.traitDispatchBySeat[name].orEmpty()
-                ) {
-                    differs.add("dispatch")
-                }
-                if (document.traitResources[name].orEmpty() != serverDocument.traitResources[name].orEmpty()) differs.add("resources")
-                val mine = document.traitDescriptors[name]
-                val theirs = serverDocument.traitDescriptors[name]
-                if (mine?.description != theirs?.description) differs.add("description")
-                if (mine?.appliesWhen != theirs?.appliesWhen) differs.add("applies_when")
-                if (document.traitBuilds[name] != serverDocument.traitBuilds[name]) differs.add("builds")
-                if (document.traitOrchestrator[name] != serverDocument.traitOrchestrator[name]) differs.add("orchestrator")
-                if (document.traitSeatRules[name].orEmpty() != serverDocument.traitSeatRules[name].orEmpty()) differs.add("seat_rules")
-                out.add(
-                    ConfigViolation(
-                        pointer("traits", name),
-                        if (differs.isEmpty()) {
-                            "per-root trait '$name' shadows an identical server trait"
-                        } else {
-                            "per-root trait '$name' shadows the server trait; differs in: ${differs.joinToString(", ")}"
-                        }
-                    )
-                )
-            }
-        }
-
-        return out.sortedWith(compareBy({ it.path }, { it.reason }))
+        val layers = traitLayers(parsed.document, ConfigScope.ROOT, serverLayer)
+        return ConfigLinter(parsed.document, root, serverLayer?.document, layers, servedRuleKeys).run()
     }
 
     /**
@@ -644,7 +237,7 @@ class ConfigValidator(
             document.workItemSchemas.map { (name, schema) ->
                 Triple("work_item_schemas", name, resolver.mergeSchema(schema, emptyList(), name).notes)
             }
-        val traits = document.traits.map { (name, notes) -> Triple("traits", name, notes) }
+        val traits = document.traits.map { (name, trait) -> Triple("traits", name, trait.notes) }
         return (schemas + traits).mapNotNull { (section, name, notes) ->
             val keys = notes.filter { it.satisfiedBy != null }.map { it.key }
             if (keys.size < 2) return@mapNotNull null
@@ -688,8 +281,8 @@ class ConfigValidator(
             )
         }
 
-        val traitNotes = document.traits.values.flatten()
-        val fromTraits = document.traits.flatMap { (name, notes) -> notes.mapNotNull { warning("traits", name, it) } }
+        val traitNotes = document.traits.values.flatMap { it.notes }
+        val fromTraits = document.traits.flatMap { (name, trait) -> trait.notes.mapNotNull { warning("traits", name, it) } }
         val fromSchemas =
             document.workItemSchemas.flatMap { (name, schema) ->
                 resolver
@@ -700,23 +293,6 @@ class ConfigValidator(
             }
         // A note entry listed twice (nothing rejects it) names the same class, so it is one warning.
         return (fromTraits + fromSchemas).distinct()
-    }
-
-    /** `notes (added: ..; removed: ..; changed: ..)` between a per-root and a server note list, or null when equal. */
-    private fun noteDiff(
-        mine: List<NoteSchemaEntry>,
-        server: List<NoteSchemaEntry>,
-    ): String? {
-        val mineByKey = mine.associateBy { it.key }
-        val serverByKey = server.associateBy { it.key }
-        val added = mine.map { it.key }.filter { it !in serverByKey }
-        val removed = server.map { it.key }.filter { it !in mineByKey }
-        val changed = mine.map { it.key }.filter { it in serverByKey && mineByKey[it] != serverByKey[it] }
-        val parts =
-            listOf("added" to added, "removed" to removed, "changed" to changed)
-                .filter { it.second.isNotEmpty() }
-                .map { "${it.first}: ${it.second.joinToString(",")}" }
-        return if (parts.isEmpty()) null else "notes (${parts.joinToString("; ")})"
     }
 
     /**
@@ -750,9 +326,9 @@ class ConfigValidator(
             val warned = HashSet<Pair<Role, String>>()
             for ((index, trait) in entries) {
                 val source = sourceFor(trait) ?: continue
-                val bySeat = source.traitDispatchBySeat[trait].orEmpty()
+                val bySeat = source.traits[trait]?.dispatchBySeat.orEmpty()
                 if (bySeat.isEmpty()) continue
-                val seatOnly = source.traitDispatch[trait].isNullOrEmpty()
+                val seatOnly = source.traits[trait]?.dispatch.isNullOrEmpty()
                 for ((role, seatMap) in bySeat) {
                     for ((seat, override) in seatMap) {
                         val key = role to seat
