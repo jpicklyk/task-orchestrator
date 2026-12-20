@@ -175,7 +175,7 @@ footer a{color:#fff;margin-right:18px;display:inline-block;padding-block:6px}
 <body>
 
 <header class="hero band"><div class="in">
-<nav aria-label="Main"><b>Task Orchestrator</b><div><a href="#ideas">I.D.E.A.S.</a><a href="#gates">Enforcement</a><a href="#process">Your process</a><a class="k" href="#install">Install</a><a class="k" href="https://github.com/jpicklyk/task-orchestrator">GitHub</a></div></nav>
+<nav aria-label="Main"><b>Task Orchestrator</b><div><a href="#ideas">I.D.E.A.S.</a><a href="#orchestration">Orchestration</a><a href="#gates">Enforcement</a><a href="#process">Your process</a><a class="k" href="#install">Install</a><a class="k" href="https://github.com/jpicklyk/task-orchestrator">GitHub</a></div></nav>
 <div class="top">
 <h1>You bring the IDEAS. Your agent follows through.</h1>
 <div><p>You steer at five moments. AI agents do the work in between, and Task Orchestrator makes sure they do it your way. It is an open-source MCP server that refuses to let a step be skipped.</p>
@@ -210,6 +210,17 @@ The cleanup waits for the fix. Say go and I’ll put these on the board.</p><p c
 1. Postgres, in the same transaction as the order (recommended)
 2. Redis with an expiry, which is faster</p><p class="y">What happens with Redis if a retry shows up after it expires?</p><p class="a">We’d process it again. Redis makes duplicates rarer, not impossible.</p><p class="y">OK, that settles it. Postgres.</p></div></article><article class="m" id="evaluate"><i aria-hidden="true">E</i><div><h3>Evaluate</h3><p>Judge the result, not every keystroke.</p></div><div class="talk"><div class="h"><b>Settled without you</b><ul><li>Review found that two retries arriving together both got through</li><li>Added a unique constraint, since the fix was clear</li><li>Ran the review again, with no findings left</li></ul></div><p class="a">Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.</p><p class="y">Nice. Accept it, and ship when CI is green.</p></div></article><article class="m" id="adapt"><i aria-hidden="true">A</i><div><h3>Adapt</h3><p>Make the process better as you go.</p></div><div class="talk"><p class="a">From the retrospective: this is the third webhook change where review found no replay test. I’d make one a required step. Nothing changes until you approve it.</p><p class="y">Do it, but only for webhook changes. I don’t want to slow everything else down.</p></div></article><article class="m" id="ship"><i aria-hidden="true">S</i><div><h3>Ship</h3><p>Release what you accepted.</p></div><div class="talk"><div class="h"><b>Settled without you</b><ul><li>Merged once CI was green</li><li>Ran your ship steps: changelog and cleanup</li><li>Closed the items on the board</li></ul></div><p class="a">Shipped. The cleanup is next on the board, with a count of the affected orders.</p></div></article></div>
 </div></div></section>
+
+<section class="band" id="orchestration" style="padding-top:0"><div class="in">
+<h2>What “orchestrator” means here</h2>
+<p>Task Orchestrator does not write your code. It runs the work around it: it keeps the goal and the order written down, hands each step to an agent with one job, and will not let a step count as done until its checks are in. Four ideas make that work.</p>
+<div class="three" style="grid-template-columns:repeat(2,1fr)">
+<div><h3>The orchestrator drives</h3><p>One agent sizes the work, breaks it into pieces and hands each piece on. It moves the work forward and brings you the calls that are yours. It never answers them for you.</p></div>
+<div><h3>Seats do the work</h3><p>A seat is one job held by one agent: a planner who writes the plan, an implementer who builds it, a reviewer who checks it. The reviewer did not write the code, so the review is independent.</p></div>
+<div><h3>Gates hold the order</h3><p>A gate is a step that must be finished before the work moves on: the plan before the build, the review before done. The server enforces it, so an agent cannot skip it.</p></div>
+<div><h3>A director, when you want one</h3><p>Running a lot at once? A director can settle the routine calls for you and bring you only what needs you. It decides; the orchestrator drives. Skip it and you answer directly.</p></div>
+</div>
+</div></section>
 
 <section class="band gate" id="gates"><div class="in">
 <h2>In between, skipping is not an option</h2>
