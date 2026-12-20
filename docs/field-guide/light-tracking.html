@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Light Tracking</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>/* layout: a numbered page. Heavy top rule, one thesis, short sections, page index at the foot. */
+:root{
+  --bg:#F1F3F6; --surface:#FFFFFF; --sunk:#E5E9EE; --ink:#152232; --muted:#556375; --line:#C8D0DA;
+  --accent:#1565D8;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E151E; --surface:#16202C; --sunk:#0A1017; --ink:#E4EAF2; --muted:#96A4B6; --line:#2B3A4C;
+    --accent:#62A6FF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E151E; --surface:#16202C; --sunk:#0A1017; --ink:#E4EAF2; --muted:#96A4B6; --line:#2B3A4C;
+  --accent:#62A6FF;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body)}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:20px;padding-block:28px 48px;display:flex;flex-direction:column;gap:44px}
+.plate-head{border-top:6px solid var(--ink);padding-top:14px;display:grid;gap:12px}
+.series{font:500 12px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0;max-width:none}
+h1{font:700 clamp(40px,7.2vw,70px)/.95 var(--display);text-transform:uppercase;margin:0;text-wrap:balance;max-width:16ch}
+.lede{font-size:19px;line-height:1.45;max-width:60ch}
+h2{font:600 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+h3{font:600 15px/1.3 var(--body);margin:0}
+section{display:grid;gap:16px;min-width:0}
+p{margin:0;max-width:68ch}
+.sub{color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+a{color:var(--accent)}
+figure{margin:0;display:grid;gap:10px;min-width:0}
+figcaption{font-size:14px;color:var(--muted);max-width:76ch}
+ul{margin:0;padding-left:1.2rem;display:grid;gap:6px;max-width:68ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px;min-width:0;display:grid;gap:12px;align-content:start}
+svg.d{display:block;width:100%;height:auto}
+svg.flow{max-width:540px;margin-inline:auto}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.grid2>*,.grid3>*{min-width:0}
+pre{margin:0;font:400 13px/1.5 var(--mono);background:var(--sunk);border-radius:4px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.rule{border-top:2px solid var(--ink);padding-top:10px;display:grid;gap:6px;align-content:start}
+.series-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));column-gap:20px;border-top:6px solid var(--ink);padding-top:6px}
+.series-nav .item{display:grid;gap:4px;padding-block:10px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line);align-content:start}
+.series-nav .n{font:500 11px/1.3 var(--mono);letter-spacing:.08em;color:var(--muted)}
+.series-nav .t{font:600 21px/1 var(--display);text-transform:uppercase}
+.series-nav .sub{font-size:14px}
+.series-nav .cur .t{color:var(--accent)}
+.series-nav a.item:hover .t{text-decoration:underline}
+.foot{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* diagram vocabulary */
+.d text{font-family:var(--body);font-size:14px;fill:var(--ink)}
+.d .s{font-size:12.5px}
+.d .b{font-weight:600}
+.d .mu{fill:var(--muted)}
+.d .bx{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.d .core{fill:var(--sunk);stroke:var(--accent);stroke-width:2.5}
+.d .yours{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.d .l{stroke:var(--ink);stroke-width:1.5;fill:none}
+.d .ah{fill:var(--ink)}
+</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:10px;max-width:68ch}
+.say{font:500 14px/1.4 var(--mono);color:var(--accent)}
+</style>
+</head>
+<body>
+<svg class="d" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+</defs></svg>
+
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Journey 2 of 3</span></p>
+  <h1>Light tracking</h1>
+  <p class="lede">A small project where nothing should be lost and little ceremony is wanted. One item type, one required note, no review.</p>
+</header>
+
+<section>
+  <h2>What you get</h2>
+  <div class="grid3">
+    <div class="rule"><h3>One type</h3><p>The <code>task</code>. Everything you track is a task, and tasks can nest under each other.</p></div>
+    <div class="rule"><h3>One gate</h3><p>A task needs its <code>intent</code> note before it can start. Nothing else is required.</p></div>
+    <div class="rule"><h3>Your session</h3><p>No seats are declared, so your own session does the work. There is no review phase and no acceptance step.</p></div>
+  </div>
+  <p>Light tracking is the right size when you would otherwise keep a list in a text file. The difference is that the list survives across sessions, knows what blocks what, and answers &ldquo;what is still open?&rdquo;.</p>
+</section>
+
+<section>
+  <h2>Item types and notes</h2>
+  <div class="tscroll"><table>
+    <tr><th>Type</th><th>What it is for</th><th>Notes</th></tr>
+    <tr><td><code>task</code></td><td>One thing to change or do, small enough that you can say when it is done.</td><td><code>intent</code>, required before the task starts (queue phase).</td></tr>
+  </table></div>
+  <p>The <code>intent</code> note is two lines. <code>Change:</code> says what will be different. <code>Done when:</code> says the check that shows it. That is the whole specification, and it is what your session reads when it picks the task up later.</p>
+  <p>A task moves <code>queue</code>, then <code>work</code>, then <code>terminal</code>. Because the template declares no review notes, starting a task that is in <code>work</code> finishes it. A <code>blocks</code> dependency between two tasks still holds the second back until the first is done. See the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md#roles">roles in the workflow guide</a>.</p>
+</section>
+
+<section>
+  <h2>Who does the work</h2>
+  <p>You and your session. The template sets two plugin settings that keep it that way:</p>
+  <div class="tscroll"><table>
+    <tr><th>Setting</th><th>Value</th><th>Effect</th></tr>
+    <tr><td><code>steering</code></td><td><code>schema</code></td><td>The hooks add no tiers and no model table. The task&rsquo;s own notes drive the process.</td></tr>
+    <tr><td><code>plan_approval</code></td><td><code>inline</code></td><td>When you approve a plan, the tasks are created and this session builds them itself, in dependency order.</td></tr>
+  </table></div>
+  <p>No agent is dispatched and nothing is reviewed unless you add that. <a href="your-method.html">Your own skills</a> still apply: ask for them in the conversation or add them to the config.</p>
+</section>
+
+<section>
+  <h2>A walk-through</h2>
+  <ol class="steps">
+    <li><span class="say">&ldquo;The sync job should retry on a 503.&rdquo;</span> The agent looks for a close match first, then creates one task and fills <code>intent</code>: <code>Change:</code> the sync job retries a 503 instead of failing the run. <code>Done when:</code> a test shows two retries and then success. You get one line back with the title and its short id.</li>
+    <li><span class="say">&ldquo;Do it.&rdquo;</span> Your session starts the task, edits the code, and finishes the task when it is done. There is no second agent and no review.</li>
+    <li><span class="say">&ldquo;Break this down: report export. A CSV serializer, an Export button that uses it, and a dark-mode setting on the preferences screen.&rdquo;</span> <code>/task-orchestrator:shape</code> proposes three tasks, each with its <code>intent</code>, and one dependency: the button waits on the serializer. The dark-mode task depends on neither. Nothing is written until you say yes, and nothing starts until you ask.</li>
+    <li><span class="say">&ldquo;What is still open?&rdquo;</span> A week later, <code>/task-orchestrator:work-summary</code> lists what is in flight, what is blocked and what is next.</li>
+  </ol>
+  <p>A task you log in passing, such as &ldquo;track this: the retry limit is hard-coded&rdquo;, is handled by the <code>create-item</code> skill and costs one line of reply.</p>
+</section>
+
+<section>
+  <h2>The config the template writes</h2>
+  <p>This is the whole template, as it lands in <code>.taskorchestrator/config.yaml</code> below your <code>project:</code> block.</p>
+  <pre>extensions:
+  claude-code:
+    steering: schema
+    plan_approval: inline
+    template: {name: light-tracking, version: 1, variant: base}
+
+work_item_schemas:
+
+  task:
+    lifecycle: auto
+    notes:
+      - key: intent
+        role: queue
+        required: true
+        description: "What changes, and how you know it is done."
+        guidance: "Two lines: `Change:` what will be different; `Done when:` the check that shows it."</pre>
+  <p><code>lifecycle: auto</code> is the default: finishing the last child of a task finishes the parent. The <code>template</code> line records which template and version the project started from. Every key is in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md">config reference</a>.</p>
+</section>
+
+<section>
+  <h2>Set it up</h2>
+  <ol class="steps">
+    <li>Run <code>/task-orchestrator:start</code> in the project.</li>
+    <li>When it asks which setup template to start from, choose <em>Light tracking</em>: &ldquo;One task type with a short intent note; no seats and no review.&rdquo;</li>
+    <li>It creates the project&rsquo;s anchor item, writes the config above, pushes it to the server and tells you to start a new session so the setup is picked up.</li>
+  </ol>
+  <p>A template is written only when the config has no <code>work_item_schemas</code>, <code>traits</code>, <code>decision_classes</code> or <code>orchestrator</code> block yet. On a project that already has them, the setup leaves your config alone and says so.</p>
+</section>
+
+<section>
+  <h2>Change it</h2>
+  <p>The template is your config now. Ask <code>/task-orchestrator:tune</code> for the change in words. It reads what applies today, shows you the exact YAML, what it will affect and how to undo it, and writes nothing until you say yes.</p>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Examples to ask for</h3>
+      <ul>
+        <li>&ldquo;Tasks should also record what changed when they finish.&rdquo;</li>
+        <li>&ldquo;Add a bug type with a short diagnosis.&rdquo;</li>
+        <li>&ldquo;I want a review before a task is done.&rdquo;</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>One setting you can flip yourself</h3>
+      <p><code>plan_approval</code> decides what an approved plan sets in motion.</p>
+      <ul>
+        <li><code>materialize</code>: create the tasks, report them and stop.</li>
+        <li><code>inline</code>: this session builds them.</li>
+        <li><code>dispatch</code>: agents build them.</li>
+      </ul>
+    </div>
+  </div>
+  <p>If you outgrow the template, the same route adds types, notes, a reviewer or the engineering plugin&rsquo;s method. See <a href="software-delivery.html">software delivery</a> for the heavier end and <a href="your-method.html">your method</a> for your own skills.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="journeys.html">Journeys</a>: how this compares with the other two.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">Note schemas</a>: gates of your own.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/plan-mode-and-tracking.md">Plan mode and tracking</a>: how an approved plan becomes tasks.</li>
+  </ul>
+</section>
+
+<footer style="display:grid;gap:14px"><nav class="series-nav" aria-label="Field guide pages">
+<a class="item" href="index.html"><span class="n">PAGE 1</span><span class="t">An Open Workflow</span><span class="small sub">What it keeps and what stays yours</span></a>
+<a class="item" href="ideas.html"><span class="n">PAGE 2</span><span class="t">Five Moments</span><span class="small sub">Where you steer the work</span></a>
+<a class="item" href="start-here.html"><span class="n">PAGE 3</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></a>
+<a class="item" href="core-skills.html"><span class="n">PAGE 4</span><span class="t">Core Skills</span><span class="small sub">The commands you steer with</span></a>
+<a class="item" href="journeys.html"><span class="n">PAGE 5</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
+<a class="item" href="software-delivery.html"><span class="n">PAGE 6</span><span class="t">Software Delivery</span><span class="small sub">Features, stories, bugs and review</span></a>
+<span class="item cur" aria-current="page"><span class="n">PAGE 7</span><span class="t">Light Tracking</span><span class="small sub">Tasks with little ceremony</span></span>
+<a class="item" href="knowledge-base.html"><span class="n">PAGE 8</span><span class="t">Knowledge Base</span><span class="small sub">Topics, entries and sources</span></a>
+<a class="item" href="engineering-plugin.html"><span class="n">PAGE 9</span><span class="t">Engineering Plugin</span><span class="small sub">The optional method skills</span></a>
+<a class="item" href="your-method.html"><span class="n">PAGE 10</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></a>
+<a class="item" href="decisions-and-runs.html"><span class="n">PAGE 11</span><span class="t">Decisions and Runs</span><span class="small sub">What raises a decision, who answers</span></a>
+<a class="item" href="troubleshooting.html"><span class="n">PAGE 12</span><span class="t">Troubleshooting</span><span class="small sub">The refusals you will meet</span></a>
+</nav>
+<p class="foot"><span>MCP Task Orchestrator field guide. MIT licensed, open source.</span><a href="https://github.com/jpicklyk/task-orchestrator">github.com/jpicklyk/task-orchestrator</a></p></footer>
+</div>
+</body>
+</html>

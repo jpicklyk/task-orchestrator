@@ -18,9 +18,16 @@ const target = process.argv[2] === 'artifact' ? 'artifact' : 'site';
 const plates = [
   { file: '01-open-workflow.html', site: 'index.html', artifact: 'to-open-workflow', name: 'An Open Workflow', blurb: 'What it keeps and what stays yours' },
   { file: '02-ideas.html', site: 'ideas.html', artifact: 'to-ideas', name: 'Five Moments', blurb: 'Where you steer the work' },
-  { file: '03-your-method.html', site: 'your-method.html', artifact: 'to-your-method', name: 'Your Method', blurb: 'Your skills and rules' },
-  { file: '04-journeys.html', site: 'journeys.html', artifact: 'to-journeys', name: 'Journeys', blurb: 'Software, light tracking, knowledge' },
   { file: '05-start-here.html', site: 'start-here.html', artifact: 'to-start-here', name: 'Start Here', blurb: 'Install, set up, begin' },
+  { file: '06-core-skills.html', site: 'core-skills.html', artifact: 'to-core-skills', name: 'Core Skills', blurb: 'The commands you steer with' },
+  { file: '04-journeys.html', site: 'journeys.html', artifact: 'to-journeys', name: 'Journeys', blurb: 'Software, light tracking, knowledge' },
+  { file: '07-software-delivery.html', site: 'software-delivery.html', artifact: 'to-software-delivery', name: 'Software Delivery', blurb: 'Features, stories, bugs and review' },
+  { file: '08-light-tracking.html', site: 'light-tracking.html', artifact: 'to-light-tracking', name: 'Light Tracking', blurb: 'Tasks with little ceremony' },
+  { file: '09-knowledge-base.html', site: 'knowledge-base.html', artifact: 'to-knowledge-base', name: 'Knowledge Base', blurb: 'Topics, entries and sources' },
+  { file: '10-engineering-plugin.html', site: 'engineering-plugin.html', artifact: 'to-engineering-plugin', name: 'Engineering Plugin', blurb: 'The optional method skills' },
+  { file: '03-your-method.html', site: 'your-method.html', artifact: 'to-your-method', name: 'Your Method', blurb: 'Your skills and rules' },
+  { file: '11-decisions-and-runs.html', site: 'decisions-and-runs.html', artifact: 'to-decisions-runs', name: 'Decisions and Runs', blurb: 'What raises a decision, who answers' },
+  { file: '12-troubleshooting.html', site: 'troubleshooting.html', artifact: 'to-troubleshooting', name: 'Troubleshooting', blurb: 'The refusals you will meet' },
 ];
 
 const artifactUrls = existsSync(join(src, 'artifact-urls.json')) ? JSON.parse(read('artifact-urls.json')) : {};

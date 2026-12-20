@@ -1,0 +1,87 @@
+<title>Engineering Plugin</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>The engineering plugin</h1>
+  <p class="lede">An optional second plugin that holds method for planning, building, reviewing and documenting code. Use it as it is, change it, or leave it out.</p>
+</header>
+
+<section>
+  <h2>What it is</h2>
+  <p>Task Orchestrator ships as two plugins. The core one (<code>task-orchestrator</code>) has the commands, hooks and the mechanics of items, gates and runs. The engineering plugin (<code>task-orchestrator-engineering</code>) holds <em>method skills</em>: how to plan a change, how to build it, how to check it. None of them is a command you type. Each is model-only, and each is used because a seat or a note of your config names it.</p>
+  <p>The method is generic on purpose. Where your project documents its own rules, each skill says yours take precedence.</p>
+  <pre>/plugin marketplace add jpicklyk/task-orchestrator#stable
+/plugin install task-orchestrator@task-orchestrator-marketplace
+/plugin install task-orchestrator-engineering@task-orchestrator-marketplace</pre>
+  <p>The last line is the optional one. Restart Claude Code after installing, then run <code>/task-orchestrator:start</code>.</p>
+</section>
+
+<section>
+  <h2>The skills</h2>
+  <p>&ldquo;Shipped binding&rdquo; is what the software delivery template writes into your config when the plugin is installed. &ldquo;Suggested&rdquo; is where the example schemas bind it; nothing does that for you.</p>
+  <div class="tscroll">
+  <table>
+    <tr><th>Skill</th><th>What it does</th><th>Bound to</th></tr>
+    <tr><td><code>planning-standards</code></td><td>The bar for a plan, specification or diagnosis before any code: testable acceptance criteria, real alternatives, resolved decisions, non-goals, blast radius, risk flags, test strategy.</td><td>Suggested: a planner seat</td></tr>
+    <tr><td><code>designing-modules</code></td><td>Checks for module boundaries, dependency direction and who owns state, for a change that adds or restructures a module.</td><td>Suggested: a planner seat</td></tr>
+    <tr><td><code>decomposing-work</code></td><td>How big one story is (one pull request) and the order stories reach the main line.</td><td>Suggested: the <code>work-breakdown</code> note of a feature</td></tr>
+    <tr><td><code>implementation-standards</code></td><td>The method for building a change: look for existing code first, fit local patterns, reproduce a bug in a test before fixing it, smallest change, handle errors, verify and report.</td><td>Shipped binding: implementer of a story and of a bug</td></tr>
+    <tr><td><code>self-review</code></td><td>The builder&rsquo;s check of its own change before it reports done: each criterion has a test, the tests can fail, the diff is only the scope, documents moved with behaviour.</td><td>Shipped binding: implementer of a story and of a bug</td></tr>
+    <tr><td><code>test-authoring</code></td><td>Writing tests from the specification rather than the implementation: numbered scenarios, oracles from outside the code, probes, red evidence.</td><td>Suggested: a test-author seat, and the <code>test-plan</code> note</td></tr>
+    <tr><td><code>review-method</code></td><td>How to review a change someone else wrote: evidence, the two axes, findings with severity, a verdict.</td><td>Shipped binding: reviewer of a feature</td></tr>
+    <tr><td><code>feature-review</code></td><td>The one independent review of a feature as a whole: the goal, every story against its criteria, coherence across stories.</td><td>Shipped binding: reviewer of a feature</td></tr>
+    <tr><td><code>writing-documentation</code></td><td>What a document holds and what it leaves to the code.</td><td>No template binds it</td></tr>
+    <tr><td><code>defining-project-terms</code></td><td>Rules for a glossary and for choosing or changing a domain name.</td><td>No template binds it</td></tr>
+    <tr><td><code>writing-pull-requests</code></td><td>One shape for a pull request body: the item it delivers, a summary, evidence, what merging risks.</td><td>No template binds it</td></tr>
+  </table>
+  </div>
+  <p>The last three are not on any seat. They carry a description of when they apply, so a session doing that kind of work can load them, and you can bind them to a seat yourself.</p>
+</section>
+
+<section>
+  <h2>When a skill fires</h2>
+  <div class="grid2">
+    <div class="rule"><h3>On a seat</h3><p>An agent in that seat is told which skills it is bound to. In a dispatched agent, the plugin&rsquo;s skill gate holds the seat until it has loaded each one: a work seat is blocked at file edits and shell writes, a queue or review seat at the notes it writes. In your own session you get the hint without the block.</p></div>
+    <div class="rule"><h3>On a note</h3><p>A note&rsquo;s <code>skill</code> names the skill to use when that note is written. An agent writing it is told the skill, and a dispatched agent is held until it has loaded it.</p></div>
+  </div>
+  <p>The hold has no release. If a bound skill is not installed, the agent gets <code>Unknown skill</code>, stops, and reports the seat, the skill and where the binding came from, rather than retrying. That is the sign that your config names a skill you do not have.</p>
+</section>
+
+<section>
+  <h2>What the plugin changes when present</h2>
+  <p>Installing it binds nothing by itself. A seat has only the skills its config lists, and no seat gets any by its name. The effect comes at setup: <code>/task-orchestrator:start</code> applies the software delivery template, and picks the engineering variant when your session can see the plugin&rsquo;s skills. The two variants differ only in which skills the seats list.</p>
+  <div class="tscroll">
+  <table>
+    <tr><th>Seat in the template</th><th>Base variant</th><th>Engineering variant</th></tr>
+    <tr><td>feature, reviewer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review]</code></td></tr>
+    <tr><td>story, implementer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]</code></td></tr>
+    <tr><td>bug, implementer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]</code></td></tr>
+  </table>
+  </div>
+  <p>Everything else is the same: the same types, notes, gates and rules. The plugin does not touch light tracking or the knowledge base. A plugin skill is named with its plugin prefix, as above; a skill of your own is named bare.</p>
+</section>
+
+<section>
+  <h2>Installed after setup, or left out</h2>
+  <ul>
+    <li><strong>Installed later.</strong> Your config keeps the empty lists. Add the skills to the seats you want, with <code>/task-orchestrator:tune</code> or by editing the file. See <a href="your-method.html">Bring your own method</a>.</li>
+    <li><strong>Left out.</strong> Nothing breaks. The seats run with the notes and gates your types require and the rules their seats list, and no method skill. Add your own skills where you want method.</li>
+    <li><strong>Uninstalled after setup.</strong> Seats that still name its skills hit <code>Unknown skill</code>. Empty those lists or replace them first.</li>
+    <li><strong>Mixed.</strong> A seat list may hold both: the plugin&rsquo;s implementation standards beside a skill of yours.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="your-method.html">Bring your own method</a>: bind your own skills and rules, with config excerpts.</li>
+    <li><a href="software-delivery.html">Software delivery</a>: the journey that uses these seats.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/plugin-skills-hooks.md">Plugin skills and hooks</a> for install channels and commands.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

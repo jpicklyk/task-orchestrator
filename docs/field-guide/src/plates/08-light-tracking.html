@@ -1,0 +1,125 @@
+<title>Light Tracking</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:10px;max-width:68ch}
+.say{font:500 14px/1.4 var(--mono);color:var(--accent)}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Journey 2 of 3</span></p>
+  <h1>Light tracking</h1>
+  <p class="lede">A small project where nothing should be lost and little ceremony is wanted. One item type, one required note, no review.</p>
+</header>
+
+<section>
+  <h2>What you get</h2>
+  <div class="grid3">
+    <div class="rule"><h3>One type</h3><p>The <code>task</code>. Everything you track is a task, and tasks can nest under each other.</p></div>
+    <div class="rule"><h3>One gate</h3><p>A task needs its <code>intent</code> note before it can start. Nothing else is required.</p></div>
+    <div class="rule"><h3>Your session</h3><p>No seats are declared, so your own session does the work. There is no review phase and no acceptance step.</p></div>
+  </div>
+  <p>Light tracking is the right size when you would otherwise keep a list in a text file. The difference is that the list survives across sessions, knows what blocks what, and answers &ldquo;what is still open?&rdquo;.</p>
+</section>
+
+<section>
+  <h2>Item types and notes</h2>
+  <div class="tscroll"><table>
+    <tr><th>Type</th><th>What it is for</th><th>Notes</th></tr>
+    <tr><td><code>task</code></td><td>One thing to change or do, small enough that you can say when it is done.</td><td><code>intent</code>, required before the task starts (queue phase).</td></tr>
+  </table></div>
+  <p>The <code>intent</code> note is two lines. <code>Change:</code> says what will be different. <code>Done when:</code> says the check that shows it. That is the whole specification, and it is what your session reads when it picks the task up later.</p>
+  <p>A task moves <code>queue</code>, then <code>work</code>, then <code>terminal</code>. Because the template declares no review notes, starting a task that is in <code>work</code> finishes it. A <code>blocks</code> dependency between two tasks still holds the second back until the first is done. See the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md#roles">roles in the workflow guide</a>.</p>
+</section>
+
+<section>
+  <h2>Who does the work</h2>
+  <p>You and your session. The template sets two plugin settings that keep it that way:</p>
+  <div class="tscroll"><table>
+    <tr><th>Setting</th><th>Value</th><th>Effect</th></tr>
+    <tr><td><code>steering</code></td><td><code>schema</code></td><td>The hooks add no tiers and no model table. The task&rsquo;s own notes drive the process.</td></tr>
+    <tr><td><code>plan_approval</code></td><td><code>inline</code></td><td>When you approve a plan, the tasks are created and this session builds them itself, in dependency order.</td></tr>
+  </table></div>
+  <p>No agent is dispatched and nothing is reviewed unless you add that. <a href="your-method.html">Your own skills</a> still apply: ask for them in the conversation or add them to the config.</p>
+</section>
+
+<section>
+  <h2>A walk-through</h2>
+  <ol class="steps">
+    <li><span class="say">&ldquo;The sync job should retry on a 503.&rdquo;</span> The agent looks for a close match first, then creates one task and fills <code>intent</code>: <code>Change:</code> the sync job retries a 503 instead of failing the run. <code>Done when:</code> a test shows two retries and then success. You get one line back with the title and its short id.</li>
+    <li><span class="say">&ldquo;Do it.&rdquo;</span> Your session starts the task, edits the code, and finishes the task when it is done. There is no second agent and no review.</li>
+    <li><span class="say">&ldquo;Break this down: report export. A CSV serializer, an Export button that uses it, and a dark-mode setting on the preferences screen.&rdquo;</span> <code>/task-orchestrator:shape</code> proposes three tasks, each with its <code>intent</code>, and one dependency: the button waits on the serializer. The dark-mode task depends on neither. Nothing is written until you say yes, and nothing starts until you ask.</li>
+    <li><span class="say">&ldquo;What is still open?&rdquo;</span> A week later, <code>/task-orchestrator:work-summary</code> lists what is in flight, what is blocked and what is next.</li>
+  </ol>
+  <p>A task you log in passing, such as &ldquo;track this: the retry limit is hard-coded&rdquo;, is handled by the <code>create-item</code> skill and costs one line of reply.</p>
+</section>
+
+<section>
+  <h2>The config the template writes</h2>
+  <p>This is the whole template, as it lands in <code>.taskorchestrator/config.yaml</code> below your <code>project:</code> block.</p>
+  <pre>extensions:
+  claude-code:
+    steering: schema
+    plan_approval: inline
+    template: {name: light-tracking, version: 1, variant: base}
+
+work_item_schemas:
+
+  task:
+    lifecycle: auto
+    notes:
+      - key: intent
+        role: queue
+        required: true
+        description: "What changes, and how you know it is done."
+        guidance: "Two lines: `Change:` what will be different; `Done when:` the check that shows it."</pre>
+  <p><code>lifecycle: auto</code> is the default: finishing the last child of a task finishes the parent. The <code>template</code> line records which template and version the project started from. Every key is in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md">config reference</a>.</p>
+</section>
+
+<section>
+  <h2>Set it up</h2>
+  <ol class="steps">
+    <li>Run <code>/task-orchestrator:start</code> in the project.</li>
+    <li>When it asks which setup template to start from, choose <em>Light tracking</em>: &ldquo;One task type with a short intent note; no seats and no review.&rdquo;</li>
+    <li>It creates the project&rsquo;s anchor item, writes the config above, pushes it to the server and tells you to start a new session so the setup is picked up.</li>
+  </ol>
+  <p>A template is written only when the config has no <code>work_item_schemas</code>, <code>traits</code>, <code>decision_classes</code> or <code>orchestrator</code> block yet. On a project that already has them, the setup leaves your config alone and says so.</p>
+</section>
+
+<section>
+  <h2>Change it</h2>
+  <p>The template is your config now. Ask <code>/task-orchestrator:tune</code> for the change in words. It reads what applies today, shows you the exact YAML, what it will affect and how to undo it, and writes nothing until you say yes.</p>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Examples to ask for</h3>
+      <ul>
+        <li>&ldquo;Tasks should also record what changed when they finish.&rdquo;</li>
+        <li>&ldquo;Add a bug type with a short diagnosis.&rdquo;</li>
+        <li>&ldquo;I want a review before a task is done.&rdquo;</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>One setting you can flip yourself</h3>
+      <p><code>plan_approval</code> decides what an approved plan sets in motion.</p>
+      <ul>
+        <li><code>materialize</code>: create the tasks, report them and stop.</li>
+        <li><code>inline</code>: this session builds them.</li>
+        <li><code>dispatch</code>: agents build them.</li>
+      </ul>
+    </div>
+  </div>
+  <p>If you outgrow the template, the same route adds types, notes, a reviewer or the engineering plugin&rsquo;s method. See <a href="software-delivery.html">software delivery</a> for the heavier end and <a href="your-method.html">your method</a> for your own skills.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="journeys.html">Journeys</a>: how this compares with the other two.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">Note schemas</a>: gates of your own.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/plan-mode-and-tracking.md">Plan mode and tracking</a>: how an approved plan becomes tasks.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

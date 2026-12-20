@@ -83,7 +83,7 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 <div class="wrap">
 <header class="plate-head">
-  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 3 of 5</span></p>
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 10 of 12</span></p>
   <h1>Bring your own method</h1>
   <p class="lede">Task Orchestrator does not tell you how to write software. Keep the method you have.</p>
 </header>
@@ -92,7 +92,7 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <h2>Three layers</h2>
   <div class="grid3">
     <div class="rule"><h3>The core</h3><p>Items, gates, dependencies, decisions and the commands for the moments you steer. It works on its own.</p></div>
-    <div class="rule"><h3>Engineering skills</h3><p>A second, optional plugin with method for planning, building, testing, reviewing and documenting code.</p></div>
+    <div class="rule"><h3>Engineering skills</h3><p>A second, optional plugin with method for planning, building, testing, reviewing and documenting code. <a href="engineering-plugin.html">What is in it</a>.</p></div>
     <div class="rule"><h3>Your own</h3><p>Your project's skills and rules, or open-source skills you have installed.</p></div>
   </div>
   <p>If you have your own way of working, leave the engineering plugin out.</p>
@@ -114,8 +114,126 @@ work_item_schemas:
 </section>
 
 <section>
+  <h2>What a seat is bound to</h2>
+  <p>The binding is explicit. Nothing is bound because of a seat&rsquo;s name, so a seat with no <code>skills</code> list uses no skills and one with no <code>rules</code> list gets no project rules. Declare <code>[]</code> to say so on purpose; the config check warns about a seat that does not declare <code>skills</code>.</p>
+  <div class="tscroll">
+  <table>
+    <tr><th>Key on the seat</th><th>What it holds</th></tr>
+    <tr><td><code>skills</code></td><td>Method skills the seat loads first, in order. A project skill is named bare, a plugin skill with its plugin prefix.</td></tr>
+    <tr><td><code>rules</code></td><td>Keys of rule files the seat is given. The plugin adds the seat&rsquo;s protocol rule on its own (and the commit protocol for a seat that writes files). Your list never removes them.</td></tr>
+    <tr><td><code>model</code>, <code>effort</code></td><td>What the seat runs at. A run will not plan a seat that resolves to no model or effort.</td></tr>
+    <tr><td><code>enters</code>, <code>writes</code></td><td>Whether it starts the phase, and whether it changes and commits files. These choose its protocol rule.</td></tr>
+  </table>
+  </div>
+  <p>The seat entries of a type in the shipped software delivery template look like this (trimmed):</p>
+  <pre>  story:
+    seats:
+      - name: implementer
+        phase: work
+        enters: true
+        model: sonnet
+        effort: medium
+        skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]
+        rules: [closure-notes, commit-message, seat-conduct]</pre>
+  <p>Every key is in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md">config format</a>. The part to take from it is that the lists are the whole binding.</p>
+</section>
+
+<section>
+  <h2>Worked example: your own skill</h2>
+  <p>A project skill is an ordinary skill file in your repository. This one is for a project that handles money:</p>
+  <pre># .claude/skills/ledger-standards/SKILL.md
+---
+name: ledger-standards
+description: "How to write code that handles money: amounts, rounding and audit entries."
+---
+
+# Ledger Standards
+
+- Hold an amount as an integer count of the currency's minor unit, never as a floating-point number.
+- Round once, where an amount is shown or stored, and name the rounding mode.
+- Every change to a balance writes an entry that says what changed, by how much and why.</pre>
+  <p>Bind it by adding its name to the seat. It stays beside the plugin&rsquo;s skills only because it is listed with them:</p>
+  <pre>work_item_schemas:
+  story:
+    seats:
+      - { name: implementer, phase: work, enters: true, model: sonnet, effort: medium,
+          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review, ledger-standards],
+          rules: [closure-notes, commit-message, seat-conduct] }</pre>
+  <p>To replace the plugin&rsquo;s method instead, drop its names from the list and keep yours: <code>skills: [ledger-standards]</code>. To bring in an open-source skill you have installed, name it the way the Skill tool names it.</p>
+  <p>Use the exact name. The Skill tool does not match loosely. A short name such as <code>review</code> or <code>plan</code> can resolve to a Claude Code built-in instead of your skill, so give your own skill a distinct name.</p>
+</section>
+
+<section>
+  <h2>A skill on one note</h2>
+  <p>A note can carry its own skill, used by whoever writes that note. This adds a review note for money handling to a trait:</p>
+  <pre>traits:
+  needs-ledger-review:
+    notes:
+      - key: ledger-review
+        role: review
+        required: true
+        description: "Review of the change's money handling."
+        skill: "ledger-standards"</pre>
+  <p><code>skill</code> may be one name or a list, loaded in order. A reviewer can be told to apply a skill to the item&rsquo;s own diff instead of loading it as a method: add <code>skill_mode: method-on-diff</code> to the note entry. The default is <code>invoke</code>. Add <code>guidance</code> beside the skill when you want project-specific wording the skill does not cover.</p>
+</section>
+
+<section>
+  <h2>Rules</h2>
+  <p>A rule is a short file of must-dos, kept in your repository and shared with every agent in the seats that list it. Write it as plain prose, the way you would brief a colleague.</p>
+  <ul>
+    <li>Put it at <code>.taskorchestrator/rules/&lt;key&gt;.md</code>. The key is lowercase letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, and the file holds at most 16 KB.</li>
+    <li>At session start the plugin publishes each file whose text changed, so what agents read is what is in your repository. Commit the folder.</li>
+    <li>A file of yours with the same key as a rule that ships with the plugin wins the key. The plugin&rsquo;s copy is not pushed over it.</li>
+    <li>A rule reaches an agent only through a binding: list its key in a seat&rsquo;s <code>rules</code>, or set a note&rsquo;s <code>skill</code> to the key to bind it to the seat that fills that note.</li>
+    <li>Do not name a file <code>grammar.&hellip;</code>. Those rules state formats the plugin reads, and your copy is skipped.</li>
+  </ul>
+  <p>The rules that ship with the plugin include <code>closure-notes</code>, <code>commit-message</code>, <code>seat-conduct</code>, <code>review-scoping</code> and <code>review-cited-claims</code>. They are what the shipped templates list, and you may list, replace or drop them. The orchestrator, which is not a seat, has its own list at the top of the config:</p>
+  <pre>orchestrator:
+  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]</pre>
+</section>
+
+<section>
+  <h2>Steps around the end of a run</h2>
+  <p>A run step is a skill or a rule that runs at a fixed point when a run ends. <code>when</code> is <code>post-run</code>, <code>accept</code> (on acceptance, before the merge) or <code>post-merge</code>. Steps with the same <code>when</code> run in the order listed. The server records the list and never runs a step; the Claude Code session does.</p>
+  <pre>run_steps:
+  - step: spec-fold-back
+    when: accept          # before the merge, so its commits are in the pull request
+    rule: spec-fold-back
+  - step: cleanup
+    when: post-merge
+    skill: task-orchestrator:post-merge-cleanup</pre>
+  <p><code>task-orchestrator:post-merge-cleanup</code> comes with the core plugin and removes what the run made, once it is merged. <code>spec-fold-back</code> is yours to write. A step needs a <code>skill</code>, a <code>rule</code> or both, and may add <code>applies_to</code> file patterns so it runs only for matching changes. A step has no command: commands stay in the skill or rule it names.</p>
+</section>
+
+<section>
   <h2>Spec frameworks</h2>
-  <p>No spec framework is built in or required. To use one, such as OpenSpec, bring it in through your own rules and skills: for example a step that runs before the merge and folds the accepted change back into the spec. The <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#run-steps-run_steps">config reference</a> shows that step.</p>
+  <p>No spec framework is built in or required. To use one, such as OpenSpec, bring it in through your own rules and skills: for example a step that runs before the merge and folds the accepted change back into the spec. The step is shown above, and the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#run-steps-run_steps">config reference</a> has every key. The rule it names can be as short as this, saved as <code>.taskorchestrator/rules/spec-fold-back.md</code>:</p>
+  <pre># spec-fold-back
+
+Update the project's spec for what the accepted items changed, wherever it lives: a document in the repository, or a
+spec framework's own archive step (OpenSpec's, for example). Commit the change. With no spec to update, change nothing
+and answer done.</pre>
+  <p>With the <code>run_steps</code> entry above, the step runs when you accept, so the spec change lands in the same pull request as the work.</p>
+</section>
+
+<section>
+  <h2>Mixing, or running without the plugin</h2>
+  <div class="grid2">
+    <div class="rule"><h3>Both</h3><p>List the plugin&rsquo;s skills and yours on the same seat, as in the example above. Keep the ones that suit you and delete the rest.</p></div>
+    <div class="rule"><h3>Only yours</h3><p>Leave the engineering plugin uninstalled, so setup picks the base template with empty skill lists. Then fill the lists with your skills. The core plugin does the rest.</p></div>
+  </div>
+  <p>Setup picks the variant at the time you run it. If you installed the engineering plugin first and now want it gone, remove its names from every seat before you uninstall it; a seat that names a skill you no longer have stops with <code>Unknown skill</code>.</p>
+</section>
+
+<section>
+  <h2>Check that it took effect</h2>
+  <ol>
+    <li><strong>Check the file.</strong> Ask <code>/task-orchestrator:tune</code> to validate your schemas. It reports a rejected key, a seat with no model or effort, and a seat that does not declare <code>skills</code>, before anything is written. The tool is <code>config</code> with the <code>validate</code> op.</li>
+    <li><strong>Read what the server holds.</strong> <code>/task-orchestrator:learn</code> can explain which seats and rules an item type resolves to. The tool calls behind it are <code>config</code> <code>effective</code> and <code>items_read</code> <code>schema</code>.</li>
+    <li><strong>Watch a seat start.</strong> A dispatched agent is given a line naming its skills and rule keys. If you see the skill there, the binding reached it.</li>
+    <li><strong>Watch for a hold.</strong> A refusal beginning <code>SEAT SKILLS REQUIRED</code> or <code>NOTE SKILL REQUIRED</code> means the agent has not loaded a bound skill yet. It loads the skill and goes on.</li>
+  </ol>
+  <p>An item keeps the config it was created under, so a change reaches new items, not work already under way. An item you want on the new version shows <code>stale: true</code> when read; ask to repin it.</p>
 </section>
 
 <section>
@@ -123,12 +241,29 @@ work_item_schemas:
   <p>Any MCP client can use the server's tools and gates, without the plugin. See <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/bare-mcp.md">bare MCP</a>.</p>
 </section>
 
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="engineering-plugin.html">The engineering plugin</a>: each skill and where it is bound.</li>
+    <li><a href="software-delivery.html">Software delivery</a> and <a href="light-tracking.html">light tracking</a>: the templates your changes start from.</li>
+    <li><a href="troubleshooting.html">Troubleshooting</a>.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md">Config reference</a>.</li>
+  </ul>
+</section>
+
 <footer style="display:grid;gap:14px"><nav class="series-nav" aria-label="Field guide pages">
 <a class="item" href="index.html"><span class="n">PAGE 1</span><span class="t">An Open Workflow</span><span class="small sub">What it keeps and what stays yours</span></a>
 <a class="item" href="ideas.html"><span class="n">PAGE 2</span><span class="t">Five Moments</span><span class="small sub">Where you steer the work</span></a>
-<span class="item cur" aria-current="page"><span class="n">PAGE 3</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></span>
-<a class="item" href="journeys.html"><span class="n">PAGE 4</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
-<a class="item" href="start-here.html"><span class="n">PAGE 5</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></a>
+<a class="item" href="start-here.html"><span class="n">PAGE 3</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></a>
+<a class="item" href="core-skills.html"><span class="n">PAGE 4</span><span class="t">Core Skills</span><span class="small sub">The commands you steer with</span></a>
+<a class="item" href="journeys.html"><span class="n">PAGE 5</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
+<a class="item" href="software-delivery.html"><span class="n">PAGE 6</span><span class="t">Software Delivery</span><span class="small sub">Features, stories, bugs and review</span></a>
+<a class="item" href="light-tracking.html"><span class="n">PAGE 7</span><span class="t">Light Tracking</span><span class="small sub">Tasks with little ceremony</span></a>
+<a class="item" href="knowledge-base.html"><span class="n">PAGE 8</span><span class="t">Knowledge Base</span><span class="small sub">Topics, entries and sources</span></a>
+<a class="item" href="engineering-plugin.html"><span class="n">PAGE 9</span><span class="t">Engineering Plugin</span><span class="small sub">The optional method skills</span></a>
+<span class="item cur" aria-current="page"><span class="n">PAGE 10</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></span>
+<a class="item" href="decisions-and-runs.html"><span class="n">PAGE 11</span><span class="t">Decisions and Runs</span><span class="small sub">What raises a decision, who answers</span></a>
+<a class="item" href="troubleshooting.html"><span class="n">PAGE 12</span><span class="t">Troubleshooting</span><span class="small sub">The refusals you will meet</span></a>
 </nav>
 <p class="foot"><span>MCP Task Orchestrator field guide. MIT licensed, open source.</span><a href="https://github.com/jpicklyk/task-orchestrator">github.com/jpicklyk/task-orchestrator</a></p></footer>
 </div>
