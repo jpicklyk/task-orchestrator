@@ -144,7 +144,7 @@ Back up the data volume first: once a 5.x server has migrated it, a 4.x server c
 ## Documentation
 
 - [Website](https://jpicklyk.github.io/task-orchestrator/): what it does, in five moments.
-- [Field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/): how the workflow works.
+- [Field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/): how the workflow works. For the skills you steer with and how runs and decisions work, read [Core skills](https://jpicklyk.github.io/task-orchestrator/field-guide/core-skills.html) and [Decisions and runs](https://jpicklyk.github.io/task-orchestrator/field-guide/decisions-and-runs.html).
 - [Quick Start](current/docs/quick-start.md): setup and a first work item.
 - [All documentation](current/docs/Home.md): workflow, plugin, configuration, API and deployment.
 - [Changelog](CHANGELOG.md): release history.
