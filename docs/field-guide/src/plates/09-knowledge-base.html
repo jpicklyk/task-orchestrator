@@ -1,0 +1,155 @@
+<title>Knowledge Base</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:10px;max-width:68ch}
+.say{font:500 14px/1.4 var(--mono);color:var(--accent)}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Journey 3 of 3</span></p>
+  <h1>Knowledge base</h1>
+  <p class="lede">Reading notes, ideas and references rather than work. Nothing has phases, so nothing waits on a gate.</p>
+</header>
+
+<section>
+  <h2>What is different</h2>
+  <p>In the other two journeys an item moves through phases. Here no item does. Every type in the template is <em>lifecycle-free</em>: it has no role, takes no transitions or claims, never shows up in &ldquo;what is next&rdquo; or &ldquo;what is blocked&rdquo;, and cannot be an end of a <code>blocks</code> dependency. Its schema may declare optional notes only, and no seats.</p>
+  <p>So there is no approval step, no review and no acceptance. Filing something is one write, and you keep the shape of the knowledge in how you nest and link it.</p>
+</section>
+
+<section>
+  <h2>Item types and notes</h2>
+  <div class="tscroll"><table>
+    <tr><th>Type</th><th>What it is for</th><th>Notes (all optional)</th></tr>
+    <tr><td><code>project</code></td><td>The anchor that holds the whole knowledge base. Declared with no notes.</td><td>none</td></tr>
+    <tr><td><code>topic</code></td><td>A subject area that entries and other topics nest under.</td><td><code>scope</code> (what belongs here and what does not), <code>write-up</code> (the note that goes with the topic&rsquo;s page)</td></tr>
+    <tr><td><code>entry</code></td><td>One idea, in your own words.</td><td><code>content</code> (the idea, up to 3000 characters), <code>source</code> (where it came from)</td></tr>
+    <tr><td><code>source</code></td><td>A thing you read: article, talk, page.</td><td><code>summary</code> (what it argues and how far to trust it)</td></tr>
+  </table></div>
+  <p>The project&rsquo;s anchor stays a <code>project</code> item with no phases and no notes. Your topics nest under it.</p>
+  <p>The notes carry the conventions. An entry leads with its claim in one sentence, then the reasoning or an example, one idea per entry. Its <code>source</code> note reads <code>From:</code> title, author or link, <code>Read:</code> date, <code>Where:</code> page or section, and stays empty for an original thought. A source&rsquo;s <code>summary</code> reads <code>Argues:</code> three to five sentences, <code>Trust:</code> one line, <code>Entries:</code> the entries drawn from it.</p>
+</section>
+
+<section>
+  <h2>Who does the work</h2>
+  <p>You and your session, with no process around it. The template turns the plugin&rsquo;s build machinery off:</p>
+  <div class="tscroll"><table>
+    <tr><th>Setting</th><th>Value</th><th>Effect</th></tr>
+    <tr><td><code>steering</code></td><td><code>off</code></td><td>The orchestration hooks stay silent. A knowledge session gets short knowledge guidance at start instead.</td></tr>
+    <tr><td><code>retrospective.mode</code></td><td><code>off</code></td><td>No retrospective after a run, and there are no runs.</td></tr>
+    <tr><td><code>plan_approval</code></td><td><code>materialize</code></td><td>If a plan is approved, items are created and nothing is built.</td></tr>
+  </table></div>
+  <p>The same guidance applies when you connect through the server&rsquo;s knowledge profile, the <code>/mcp/knowledge</code> endpoint, which serves the item, note, dependency and document tools and none of the workflow ones. A config of only lifecycle-free types gets the same behaviour on the full connection.</p>
+</section>
+
+<section>
+  <h2>Filing, linking, searching</h2>
+  <h3>Filing</h3>
+  <p>Ask in plain words. the <code>create-item</code> skill does the work, in a shorter form for a knowledge base: it searches first for something you already hold, creates one item of a declared type under the topic you name (else the anchor), writes its notes by their guidance and reports one line. It does not ask for a priority or draft queue notes, and it never creates a plan or a dependency chain.</p>
+  <h3>Linking</h3>
+  <ul>
+    <li><strong>Inline links.</strong> Write <code>[[item:&lt;id&gt;]]</code> in any note to point at another item, or <code>[[page:&lt;slug&gt;]]</code> at a page. A link is a recorded pointer that orders nothing.</li>
+    <li><strong>Related edges.</strong> A <code>relates_to</code> dependency ties two items without gating either. <code>blocks</code> edges are not available, because no item here has a phase to wait for.</li>
+    <li><strong>Backlinks.</strong> Ask what links to a page and the agent lists the incoming links.</li>
+  </ul>
+  <h3>Searching</h3>
+  <p>Search covers item titles, note bodies and pages together. &ldquo;Related&rdquo; ranks other items and pages by their links, shared tags and similar text, and says why each one matched. Both are read-only, so ask as often as you like.</p>
+  <h3>Pages</h3>
+  <p>A note holds a paragraph or two. Long text, such as a write-up, a full article or a reading list, is kept as a <em>page</em> (up to 64 KB). The <code>topic</code> type&rsquo;s <code>write-up</code> note sits beside its page and records what the page covers and what its latest version changed.</p>
+  <h3>Tags that hide and archive</h3>
+  <p>Setup also writes a small <code>maturity</code> rule to <code>.taskorchestrator/rules/maturity.md</code>:</p>
+  <pre>Hidden tags: archived, superseded.
+Archive tag: archived.
+Maturity tags: seedling, evergreen.</pre>
+  <p>Once per session the agent reads it. Items tagged <code>archived</code> or <code>superseded</code> are left out of what it shows you unless you ask, and when you want something gone it adds the archive tag instead of deleting. The maturity tags are yours to use: tag a rough idea <code>seedling</code>, and <code>evergreen</code> once it holds. Deleting an item, note or page needs your explicit yes, and archiving is preferred.</p>
+</section>
+
+<section>
+  <h2>A walk-through</h2>
+  <ol class="steps">
+    <li><span class="say">&ldquo;File this under Retry practice: retries need a budget.&rdquo;</span> One entry is created under the topic, its <code>content</code> note holds the claim and the reasoning in your words. One line comes back with the title and short id. No approval is asked.</li>
+    <li><span class="say">&ldquo;Also: a retry without idempotency can charge twice, which builds on the first one.&rdquo;</span> A second entry, whose <code>content</code> links the first as <code>[[item:...]]</code>.</li>
+    <li><span class="say">&ldquo;Add the article these came from as a source.&rdquo;</span> A <code>source</code> item, with a <code>summary</code> that lists the entries drawn from it. The entries&rsquo; <code>source</code> notes point back.</li>
+    <li><span class="say">&ldquo;What do I have on retries?&rdquo;</span> Search returns the entries, sources and pages that match, and related items that share links or tags.</li>
+  </ol>
+  <p>Several ideas at once work the same way: <code>/task-orchestrator:shape</code> files one entry per idea under the topic you name, links the ones that build on each other, and creates no plan and no dependency chain.</p>
+</section>
+
+<section>
+  <h2>The config the template writes</h2>
+  <p>Trimmed from the template, which has the same shape for every type.</p>
+  <pre>extensions:
+  claude-code:
+    steering: off
+    plan_approval: materialize
+    template: {name: knowledge-base, version: 1, variant: base}
+    retrospective:
+      mode: off
+
+work_item_schemas:
+
+  topic:
+    lifecycle: none
+    notes:
+      - key: scope
+        role: queue
+        required: false
+        maxLength: 800
+        description: "What belongs under this topic and what does not."
+        guidance: "`Covers:` one or two sentences. `Not here:` neighbouring topics by `[[item:&lt;id&gt;]]`."
+      # write-up: the topic page's note, also optional
+
+  entry:
+    lifecycle: none
+    notes:
+      - key: content
+        role: queue
+        required: false
+        maxLength: 3000
+        description: "The idea itself, restated in the user's own words."
+        guidance: "One idea per entry. Lead with the claim in one sentence, then the reasoning or example. Link other entries inline as [[item:&lt;id&gt;]]; never paste a source verbatim beyond one short quote."
+      # source: where the idea came from, also optional
+
+  source:
+    lifecycle: none
+    notes:
+      - key: summary
+        required: false
+        maxLength: 2500
+        # guidance: Argues / Trust / Entries</pre>
+  <p><code>project</code> is declared the same way with <code>notes: []</code>. Every note is <code>required: false</code>, because a lifecycle-free type cannot hold a required note. The <code>role: queue</code> on a note is only the schema&rsquo;s label for it: an item here has no role and never transitions. The <code>write-up</code> note&rsquo;s entry has an optional <code>skill</code> line you can set to your own write-up skill, invoked before that note is written. See <a href="your-method.html">your method</a>.</p>
+</section>
+
+<section>
+  <h2>Set it up</h2>
+  <ol class="steps">
+    <li>Run <code>/task-orchestrator:start</code> and say you want a knowledge base, or choose <em>Knowledge base</em> at the template question: &ldquo;Topics, entries and sources with no phases; pages for write-ups.&rdquo;</li>
+    <li>It creates the anchor, writes the config above, copies the <code>maturity</code> rule into <code>.taskorchestrator/rules/</code>, pushes both to the server and leaves the anchor a <code>project</code> item with no phases.</li>
+    <li>Start a new session. The knowledge guidance loads at session start.</li>
+  </ol>
+  <p>For a knowledge base that is yours rather than a project&rsquo;s, <code>/task-orchestrator:start --user</code> sets up a personal root instead, which offers no template. If you connect through the knowledge profile, the setup applies this template without asking, and the server takes its config over its REST API, so a stdio connection can write the files but cannot push them.</p>
+</section>
+
+<section>
+  <h2>Change it</h2>
+  <p>A knowledge connection has no <code>config</code> tool, so <code>/task-orchestrator:tune</code> cannot change config there; it says so. Two routes work:</p>
+  <ul>
+    <li>On a full connection, ask <code>/task-orchestrator:tune</code> for the change (&ldquo;add a <code>quote</code> type with a <code>text</code> note&rdquo;). It shows the YAML first and writes after your yes.</li>
+    <li>On either, edit <code>.taskorchestrator/config.yaml</code> and the rules folder by hand, then re-run <code>/task-orchestrator:start</code> to push them. Re-running is safe.</li>
+  </ul>
+  <p>Keep every new type <code>lifecycle: none</code> to keep the no-phases behaviour. An item can cross between lifecycle-free and phased only through a type change from <code>queue</code> or <code>terminal</code>; see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#lifecycle-free-items">lifecycle-free items</a>.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="journeys.html">Journeys</a>: how this compares with the other two.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/api-reference.md#tool-profiles">Tool profiles</a>: what the knowledge profile serves.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">Note schemas</a>.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

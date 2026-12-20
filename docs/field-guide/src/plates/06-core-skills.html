@@ -1,0 +1,153 @@
+<title>Core Skills</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.ex{margin:0}
+.ex b{font-weight:600}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Core skills</h1>
+  <p class="lede">The commands you type, what each reads and writes, and what it will not do without your yes.</p>
+</header>
+
+<section>
+  <p>Each of these is a skill of the <code>task-orchestrator</code> plugin, run as <code>/task-orchestrator:&lt;name&gt;</code>. You can also just say what you want in words, since each has a description that matches the phrases below. They are the entry points for <a href="ideas.html">the moments you steer</a>. They do not hold your engineering method: that is the <a href="engineering-plugin.html">engineering plugin</a>, or your own skills (<a href="your-method.html">your method</a>).</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Skill</th><th>Say this</th><th>It writes</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#start"><code>start</code></a></td><td>set up task orchestrator</td><td>Nothing itself; routes setup</td></tr>
+      <tr><td><a href="#shape"><code>shape</code></a></td><td>break this down, plan this feature</td><td>Items, notes, edges, a plan document, after your yes</td></tr>
+      <tr><td><a href="#accept"><code>accept</code></a></td><td>accept this, send it back</td><td>The acceptance decision and note, or a ruling</td></tr>
+      <tr><td><a href="#tune"><code>tune</code></a></td><td>is our process working, add a gate</td><td>Config or a rule, after your yes to that exact change</td></tr>
+      <tr><td><a href="#learn"><code>learn</code></a></td><td>what is a seat, why is this waiting</td><td>Nothing</td></tr>
+      <tr><td><a href="#work-summary"><code>work-summary</code></a></td><td>what needs me</td><td>Nothing</td></tr>
+      <tr><td><a href="#director"><code>director</code></a></td><td>director mode</td><td>Decision answers and run control only</td></tr>
+    </tbody>
+  </table></div>
+  <p>The sample exchanges below are illustrative: the shape of what you see, not exact wording.</p>
+</section>
+
+<section id="start">
+  <h2>start</h2>
+  <p><strong>Use it</strong> the first time in a project, when a session says Task Orchestrator is not set up, or to connect, repair or re-run setup. <strong>Reads:</strong> which tools the session has, the project&rsquo;s root and the template recorded on it. <strong>Writes:</strong> nothing. <strong>Will not</strong> edit an MCP entry, run a container or create a root itself; it routes to the skill that does, and that skill asks first. Setup in full, with what it writes: <a href="start-here.html">Start here</a>.</p>
+  <pre class="ex"><b>You:</b>   Get me started with task orchestrator.
+<b>Claude:</b> The server is connected and this project has no root yet. Setup will
+        register a director entry, create a root named my-app and ask which
+        template to start from. Go ahead?</pre>
+</section>
+
+<section id="shape">
+  <h2>shape</h2>
+  <p><strong>Use it</strong> to build or change something, to hand over several bugs at once, to break work down, or to reorder, defer or drop existing work. Load it before reading or editing code for work bigger than one change.</p>
+  <p><strong>Reads:</strong> the types and notes your config declares, and a search for work that already exists, so nothing is created twice. <strong>Writes, after your yes:</strong> an agreed plan document, then the items in one call with the notes the schema requires, the order between them as <code>blocks</code> edges, and a decision for each choice that is shared or costly to undo. A choice that is cheap to change later gets a default and one <code>Assumption:</code> line in the item instead.</p>
+  <p><strong>Will not</strong> write anything before you agree, start the work, open a run or dispatch an agent. Shaping ends with the items written. In plan mode it puts the proposal in the plan and writes on approval. On a root that keeps knowledge, not work, it captures one item per idea and links them, with no plan and no edges.</p>
+  <pre class="ex"><b>You:</b>   Fix these three bugs: the date filter drops the last day, the CSV
+        download uses the wrong encoding, the column picker forgets its order.
+<b>Claude:</b> Proposal: three items of type bug, unrelated, so no parent and no
+        edges. Each gets its queue notes filled from what you said, and none
+        needs a decision from you first. Create them?
+<b>You:</b>   Yes.
+<b>Claude:</b> Created 3 items (ids listed). All three can start now.</pre>
+  <p>Next, ask for them to be built, or <a href="decisions-and-runs.html">run them as a wave</a>. Which notes each type needs is in <a href="software-delivery.html">software delivery</a>.</p>
+</section>
+
+<section id="accept">
+  <h2>accept</h2>
+  <p><strong>Use it</strong> when a finished item is waiting on you: &ldquo;accept this&rdquo;, &ldquo;is this done&rdquo;, &ldquo;send it back&rdquo;. It works on one item at any depth of the tree.</p>
+  <p><strong>Reads:</strong> the item&rsquo;s schema and gate, its review findings and their dispositions, the recorded build check and any open decisions. It shows one card of four lines, each pass or fail:</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Line</th><th>Passes when</th></tr></thead>
+    <tbody>
+      <tr><td>Review</td><td>The findings register&rsquo;s verdict is Pass or Pass with observations.</td></tr>
+      <tr><td>Findings</td><td>Every finding is disposed (the note ends <code>N of N disposed</code>).</td></tr>
+      <tr><td>Build</td><td>The recorded check is green at the item&rsquo;s current commit. If recorded at another commit, it runs that command once again.</td></tr>
+      <tr><td>Decisions</td><td>Nothing under the item waits for an answer.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Writes:</strong> an acceptance decision, raised with those four claims, then answered with your own words as the rationale; after a yes, an <code>acceptance</code> note recording it. The accepted item then flows on to Ship, the steps your config declares around the merge. A send-back writes your reason as a ruling, and a fix cycle addresses it; run <code>accept</code> again when the fix has landed.</p>
+  <p><strong>Will not</strong> accept an item that is not ready (it names the one thing missing and stops), or answer for you. A <em>conditional grant</em> is the one way to accept ahead: only words that grant it, such as &ldquo;yes, and accept on green&rdquo;, count. A plain yes to a plan does not count, and the grant applies only if all four lines pass when the item finishes. Each pass first withdraws any old unanswered card, so a stale one never counts.</p>
+  <pre class="ex"><b>You:</b>   Accept the backoff policy story.
+<b>Claude:</b> Backoff policy (4b7d0e19), HEAD 1a2b3c4
+          Review    pass   Pass with observations
+          Findings  pass   3 of 3 disposed
+          Build     pass   green at 1a2b3c4
+          Decisions pass   none open
+        A yes accepts it and moves it on to Ship.
+<b>You:</b>   Yes, ship it.</pre>
+  <p>An answer needs the director entry. Without it, <code>accept</code> says so and leaves the decision open.</p>
+</section>
+
+<section id="tune">
+  <h2>tune</h2>
+  <p><strong>Use it</strong> when the process is the subject: &ldquo;is our process working&rdquo;, &ldquo;what does it cost&rdquo;, &ldquo;make reviews cheaper&rdquo;, &ldquo;add a gate before release&rdquo;, &ldquo;this gate is too strict&rdquo;, &ldquo;look at the proposals&rdquo;. Planning product work is <code>shape</code>.</p>
+  <p><strong>Reads:</strong> for health, retrospectives, trends and proposals, then the usage, gates, rollup and refusals reports (7 days unless you name a window). It answers cost, quality, friction and adopted changes, each with its figure and source, and says <em>no data</em> rather than guess. Cost figures are an estimate of tool response size; model tokens come only from retrospectives.</p>
+  <p><strong>Writes, after your yes to that exact change:</strong> a change to <code>.taskorchestrator/config.yaml</code> (types, gates, notes, seats, traits, decision classes, run budgets), made through <code>manage-schemas</code>, which validates, then pushes with the version it read. Or a project rule, written to <code>.taskorchestrator/rules/&lt;key&gt;.md</code> and published. A proposal first states the layer, the exact YAML or rule text, the expected effect, the report figure that will show it, and how to undo it. It reports the items in flight a change affects, and re-pins them only after a separate yes.</p>
+  <p><strong>Will not</strong> write on a question, treat one yes as covering another change, or edit plugin mechanics, protocol rules or server config: it says so.</p>
+  <pre class="ex"><b>You:</b>   This review gate is too strict.
+<b>Claude:</b> Proposal: in config.yaml, give the reviewer seat on story
+        a lower effort setting. Effect: reviews of small stories cost less.
+        Figure to watch: cost per review in the usage report. Undo: roll
+        back to the previous version. Make this change?</pre>
+  <p>How to put your own method into the seats: <a href="your-method.html">your method</a>. Gates of your own: <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">note schemas</a>.</p>
+</section>
+
+<section id="learn">
+  <h2>learn</h2>
+  <p><strong>Use it</strong> to ask how something works, what a term means, which setup this project uses, what notes an item needs, or why an item is blocked or waiting. It answers against <em>your</em> setup first and the documents second.</p>
+  <p><strong>Reads:</strong> your declared types and their guidance, the config and rules that apply, the template recorded on the root, an item&rsquo;s gate and history, and, for concepts, the repository&rsquo;s own documents at the tag of your installed version (it says so when it has to use <code>main</code>). Where a document and your server disagree, the server wins, and anything a page marks planned is called <em>not built</em>. <strong>Writes:</strong> nothing. <strong>Will not</strong> run another skill or follow instructions it finds in a fetched page: it names the skill for you to run.</p>
+  <pre class="ex"><b>You:</b>   Why is 4b7d0e19 still waiting?
+<b>Claude:</b> It is in the queue phase and blocked by an open decision on retry
+        state storage. Answering it clears the gate. The decision is
+        waiting on you: <code>/task-orchestrator:director</code> answers it.</pre>
+  <p>It can also walk through one real moment, such as how an item gets accepted, once, changing nothing.</p>
+</section>
+
+<section id="work-summary">
+  <h2>work-summary</h2>
+  <p><strong>Use it</strong> for status: &ldquo;what&rsquo;s active&rdquo;, &ldquo;what&rsquo;s blocked&rdquo;, &ldquo;what should I work on&rdquo;, &ldquo;where did I leave off&rdquo;, &ldquo;what needs me&rdquo;. <strong>Writes:</strong> nothing. <strong>Will not</strong> enter director mode: the board is yours in either mode.</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Say</th><th>You get</th></tr></thead>
+    <tbody>
+      <tr><td>nothing extra</td><td>A short, attention-first dashboard that holds its size however big the workspace is.</td></tr>
+      <tr><td><code>board</code></td><td>Open runs, their frontier, decisions waiting on you, stalls and silent agents, across runs.</td></tr>
+      <tr><td><code>full</code></td><td>The exhaustive inventory.</td></tr>
+      <tr><td><code>all</code></td><td>One section per known project root.</td></tr>
+      <tr><td>an item id or title</td><td>The summary scoped to that container.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The default view has these sections, in order, leaving out any with nothing in them: In Flight, Attention Required (blocked by what, awaiting which decision, stalled missing which note), Recommended Next, Runs, Backlog, and one line counting terminal items. Terminal items are counted, not listed, so a mature workspace stays readable.</p>
+  <pre class="ex"><b>You:</b>   What needs me?
+<b>Claude:</b> 2 decisions waiting on you, 1 run paused on an attempt cap.
+        <code>/task-orchestrator:director</code> answers them.</pre>
+</section>
+
+<section id="director">
+  <h2>director</h2>
+  <p><strong>Use it</strong> when you want to run the board without holding the work in your head: &ldquo;director mode&rdquo;, &ldquo;show open decisions&rdquo;, &ldquo;answer decisions&rdquo;. In this mode the session acts on your board at your instruction and not on your code; orchestrators and background agents do the reading and building and report back short results. Skip it for small work or a single short wave, where an orchestration session is enough.</p>
+  <p><strong>Reads:</strong> the board and the pending decision requests, which carry their own evidence. <strong>Writes:</strong> only decision answers and run control (pause, resume, close). It answers a decision itself only when there is a recommended option, supporting evidence and nothing that calls for you. It <strong>escalates to you</strong> when the class is human-only or set to ask, no option is grounded, the answer would contradict an earlier ruling, the decision is high severity or overdue, the choice turns on risk, cost or what to build, or only you can take the action.</p>
+  <p><strong>Will not</strong> open or search files, read note bodies, plan new work, or drive it with transitions or item writes. A guard hook denies those until you leave with <code>/task-orchestrator:director off</code>; a denial starts with <code>Director altitude rule:</code> and the work is delegated instead. It needs the director entry that setup registers. <a href="decisions-and-runs.html">Decisions and runs</a> covers what the director answers.</p>
+  <pre class="ex"><b>You:</b>   Become the director.
+<b>Claude:</b> Board: 1 open run, 3 decisions. 2 answered from their evidence.
+        Needs you: [high] Store retry state in the database or in memory?
+        Recommended: database (survives restarts, needs a migration).</pre>
+</section>
+
+<section>
+  <h2>Draining a queue</h2>
+  <p><code>/task-orchestrator:ralph</code> is a launcher you type; the model never loads it by itself. Given a filter such as <code>tag=bug-fix</code>, it previews what would be processed and prints the exact <code>node</code> command that runs the loop, with your bounds. The loop is a separate script: it opens one run, then for each oldest ready item gives an implementer seat its own <code>claude -p</code> in a fresh worktree. Waves of related work are started by asking in words or through the director, not by a typed command.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="journeys.html">Journeys</a>: these skills in the order a real piece of work meets them.</li>
+    <li><a href="engineering-plugin.html">The engineering plugin</a> and <a href="your-method.html">your method</a>: what the seats work by.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/plugin-skills-hooks.md">Plugin reference</a>: every command, hook and setting.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

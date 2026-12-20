@@ -86,18 +86,131 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 <div class="wrap">
 <header class="plate-head">
-  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 5 of 5</span></p>
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 3 of 12</span></p>
   <h1>Start here</h1>
-  <p class="lede">From nothing to a first piece of tracked work.</p>
+  <p class="lede">From nothing to a first piece of tracked work, and how to tell it worked.</p>
 </header>
 
 <section>
   <ol class="steps">
-    <li><strong>Install.</strong> Follow the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/quick-start.md">quick start</a> to run the server and add the plugin. The engineering plugin is optional. This guide describes Task Orchestrator 5.0; on 4.x, <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/upgrading-to-5.md">upgrade first</a>.</li>
-    <li><strong>Set up your project.</strong> Run <code>/task-orchestrator:start</code> in it.</li>
-    <li><strong>Pick a template.</strong> Software delivery (recommended), light tracking or knowledge base. See <a href="journeys.html">the journeys</a> for what each is like.</li>
+    <li><strong>Run the server.</strong> One long-running container serves all your projects.</li>
+    <li><strong>Register it and add the plugin.</strong> The plugin supplies the <code>/task-orchestrator:*</code> commands.</li>
+    <li><strong>Run <code>/task-orchestrator:start</code> in your project.</strong> It finds what is missing and sets it up.</li>
     <li><strong>Say what you want.</strong> Start with something small. Ask <code>/task-orchestrator:learn</code> whenever something is unclear.</li>
   </ol>
+  <p>This guide describes Task Orchestrator 5.0. On an older install, <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/upgrading-to-5.md">upgrade first</a>.</p>
+</section>
+
+<section>
+  <h2>Install</h2>
+  <p>You need <a href="https://docs.docker.com/get-docker/">Docker</a> running (Podman works, with <code>podman</code> in place of <code>docker</code>) and <a href="https://claude.ai/code">Claude Code</a> or another MCP client. The <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/quick-start.md">quick start</a> has every command; these are the three that matter.</p>
+  <pre>docker pull ghcr.io/jpicklyk/task-orchestrator:latest
+docker run -d --name mcp-task-orchestrator-http --restart unless-stopped \
+  -v mcp-task-data:/app/data -e MCP_TRANSPORT=http -e API_ENABLED=true \
+  -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true \
+  -p 127.0.0.1:3001:3001 ghcr.io/jpicklyk/task-orchestrator:latest
+claude mcp add --transport http --scope user mcp-task-orchestrator http://localhost:3001/mcp</pre>
+  <p>That server has no authentication, so keep it published on <code>127.0.0.1</code> only. The <code>mcp-task-data</code> volume holds your database and survives replacing the container.</p>
+  <pre>/plugin marketplace add jpicklyk/task-orchestrator#stable
+/plugin install task-orchestrator@task-orchestrator-marketplace
+/plugin install task-orchestrator-engineering@task-orchestrator-marketplace</pre>
+  <p>The second plugin is optional: it holds the engineering method skills that the recommended software delivery template binds. Leave it out if you have your own method (see <a href="engineering-plugin.html">the engineering plugin</a> and <a href="your-method.html">your method</a>). Restart Claude Code afterwards.</p>
+
+  <div class="tscroll"><table>
+    <thead><tr><th>Path</th><th>Use it when</th></tr></thead>
+    <tbody>
+      <tr><td>Container over HTTP (above)</td><td>The default: one server for every project, and the one the director entry needs.</td></tr>
+      <tr><td>Container over stdio</td><td>One developer, one process. Decisions are then answered through a second stdio entry with <code>MCP_TOOL_PROFILE=director</code>, which setup can add.</td></tr>
+      <tr><td>Shared or networked server</td><td>Turn authentication on first: see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/fleet-deployment.md">fleet deployment</a>.</td></tr>
+      <tr><td>Another MCP client</td><td>The server works without the plugin; see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/bare-mcp.md">bare MCP</a>. You lose the commands and hooks this guide describes.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The marketplace ref after <code>#</code> picks what you follow: <code>stable</code> for the latest release, a release tag to pin, or a release candidate to try one early. Plugin and server share a major version. The <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/plugin-skills-hooks.md#release-channels">release channels</a> table lists the refs.</p>
+</section>
+
+<section>
+  <h2>What <code>/task-orchestrator:start</code> does</h2>
+  <p><code>start</code> itself writes nothing. It looks at what this session is connected to and whether this project already has a root, then hands over to the skill that does the work.</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>It finds</th><th>It hands over to</th></tr></thead>
+    <tbody>
+      <tr><td>No server, an unreachable one, or an older server; or you ask to change the transport, port or config mount</td><td><code>configure-server</code></td></tr>
+      <tr><td>A database that already holds work with no project root</td><td><code>adopt-project-scope</code>, which creates the root and moves that work under it</td></tr>
+      <tr><td>A project that is not set up (or one you ask to repair or re-run), or a knowledge base</td><td><code>init</code></td></tr>
+      <tr><td><code>--user</code>, or you ask for a personal root</td><td><code>init --user</code></td></tr>
+      <tr><td>A project already set up</td><td>Nothing: it says the root&rsquo;s name and id, the connection and the recorded template, then names a next step</td></tr>
+    </tbody>
+  </table></div>
+  <p>Those three are internal skills you do not type. Each asks before it writes. Two flags pass through: <code>--user</code> sets up a personal root that serves every directory with no project config, and <code>--no-director</code> skips the director entry. Setup cannot run in director mode: say <code>/task-orchestrator:director off</code> first.</p>
+
+  <h3>What setup writes</h3>
+  <div class="tscroll"><table>
+    <thead><tr><th>What</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>MCP entries</td><td>The orchestration entry you registered, plus a second one, <code>mcp-task-orchestrator-director</code>, where decisions are answered and runs paused or resumed. Over HTTP it is the same address ending <code>/mcp/director</code>. An existing one is left alone.</td></tr>
+      <tr><td>The project root</td><td>One item of type <code>project</code> on the server. Setup finds an existing one or creates it after you confirm the name.</td></tr>
+      <tr><td>Project config</td><td><code>.taskorchestrator/config.yaml</code>: a <code>project:</code> block with the root&rsquo;s id and name, then the template you pick. Commit it.</td></tr>
+      <tr><td>Client file</td><td><code>.taskorchestrator/client.json</code> holding <code>{"apiUrl": ...}</code>, written only for a loopback server. It is machine-specific: add it to <code>.gitignore</code>.</td></tr>
+      <tr><td>Process rules</td><td>The plugin&rsquo;s bundled rules, pushed to the server for this root. A knowledge base also gets <code>.taskorchestrator/rules/maturity.md</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <pre># .taskorchestrator/config.yaml, after setup (top of the file)
+project:
+  rootId: "9f3a1c22-4b7d-4e19-8c55-0d2f6a7b31e4"
+  name: "my-app"
+
+extensions:
+  claude-code:
+    template: {name: software-delivery, version: 2, variant: base}
+    # ...then the template's own keys</pre>
+  <p>Setup validates the file and pushes it to the server. A refusal is shown as <code>path: reason</code> lines and nothing is stored. The local file is already saved, so you fix it and re-run, or ask <code>/task-orchestrator:tune</code>. Re-running setup on a set-up project is safe.</p>
+  <p>It ends with one line on <em>steering</em>, the setting that decides how strongly the plugin&rsquo;s hooks guide a session (<code>extensions.claude-code.steering</code>; <code>workflow</code> when absent). Set it to <code>schema</code> for less, or <code>off</code> for none.</p>
+</section>
+
+<section>
+  <h2>Setup templates</h2>
+  <p>Setup asks which template to start from. A template is ordinary config appended to your file, so you can change any part of it afterwards. <a href="journeys.html">The journeys</a> show each in use.</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Template</th><th>Declares</th><th>Page</th></tr></thead>
+    <tbody>
+      <tr><td>Software delivery (recommended)</td><td><code>feature</code>, <code>story</code>, <code>bug</code> and a lighter <code>default</code> type, with agent seats, a feature review and your acceptance.</td><td><a href="software-delivery.html">Software delivery</a></td></tr>
+      <tr><td>Light tracking</td><td>One <code>task</code> type with a short <code>intent</code> note. No seats, no review.</td><td><a href="light-tracking.html">Light tracking</a></td></tr>
+      <tr><td>Knowledge base</td><td><code>topic</code>, <code>entry</code> and <code>source</code>, with no phases.</td><td><a href="knowledge-base.html">Knowledge base</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>Software delivery comes in two variants. If the engineering plugin is installed when you run setup, the variant that names its skills in the seats is applied; without it, the same template with empty skill lists. A template is applied only to a file that does not already declare <code>work_item_schemas</code>, <code>traits</code>, <code>decision_classes</code> or <code>orchestrator</code>; otherwise setup leaves the file alone and says so. On a connection that offers only the knowledge profile, setup applies the knowledge base without asking.</p>
+</section>
+
+<section>
+  <h2>Confirm it worked</h2>
+  <ol class="steps">
+    <li><strong>The server is connected.</strong> Restart Claude Code, then run <code>/mcp</code>. <code>mcp-task-orchestrator</code> and <code>mcp-task-orchestrator-director</code> should both be listed as connected (the second only if you did not skip the director entry).</li>
+    <li><strong>Setup sees itself.</strong> Run <code>/task-orchestrator:start</code> again. A good answer is a few lines naming the root, the connection and the recorded template, then a next step. It changes nothing.</li>
+    <li><strong>The template is the one you chose.</strong> Ask <code>/task-orchestrator:learn</code> &ldquo;which setup does this project use?&rdquo;. It reads the recorded template and the types it declares.</li>
+    <li><strong>The first item lands.</strong> Ask for something small, then run <code>/task-orchestrator:work-summary</code>. The item should appear on the board.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>When it does not</h2>
+  <div class="tscroll"><table>
+    <thead><tr><th>You see</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>The server is not listed in <code>/mcp</code></td><td><code>docker ps</code> shows <code>mcp-task-orchestrator-http</code> up. <code>docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready</code> succeeds. <code>docker logs mcp-task-orchestrator-http</code> says why not. A leftover stdio entry in your local or project <code>.mcp.json</code> overrides the user-scope one, so remove it.</td></tr>
+      <tr><td>The director entry is missing</td><td>Run <code>/task-orchestrator:director off</code>, then <code>/task-orchestrator:start</code> and ask for the director entry. Until it exists decisions cannot be answered.</td></tr>
+      <tr><td>Setup refuses the directory</td><td>It never writes a project config in your home directory. Use <code>/task-orchestrator:start --user</code> for a personal root, or run it inside a project.</td></tr>
+      <tr><td><code>start</code> says the server has no process-schema floor</td><td>The server declares no types, so a root would have no <code>project</code> schema. Ask <code>start</code> to mount it; it routes to <code>configure-server</code>.</td></tr>
+      <tr><td>The push says the stored version moved (<code>version_conflict</code>), or the config is invalid (<code>config_invalid</code>)</td><td>Another push landed first, or the file has an error. Setup shows what differs and asks before overwriting; for an error it shows each <code>path: reason</code>.</td></tr>
+      <tr><td><code>forbidden</code></td><td>Your credential cannot read or write that root or its config. You need one that admits it.</td></tr>
+      <tr><td>The server holds work but setup finds no project root</td><td>It offers <code>adopt-project-scope</code>, which creates the root and moves that work under it.</td></tr>
+    </tbody>
+  </table></div>
+  <p>More is on the <a href="troubleshooting.html">troubleshooting page</a>.</p>
+</section>
+
+<section>
+  <h2>Upgrading</h2>
+  <p>Back up the data volume first: the server migrates the database forward on first start and an older server cannot reopen a migrated volume. The checklist, including config the server now refuses, is in <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/upgrading-to-5.md">Upgrading to 5.0</a>. Plugins do not update by themselves: <code>/plugin marketplace update task-orchestrator-marketplace</code>, then <code>/plugin update task-orchestrator@task-orchestrator-marketplace</code>.</p>
 </section>
 
 <section>
@@ -106,21 +219,28 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </section>
 
 <section>
-  <h2>Reference</h2>
+  <h2>Where next</h2>
   <ul>
+    <li><a href="core-skills.html">Core skills</a>: what each command reads, writes and asks first.</li>
     <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md">Workflow guide</a>: roles, notes, dependencies, runs and decisions.</li>
     <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/plugin-skills-hooks.md">Plugin</a>: every command, release channels and settings.</li>
     <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">Note schemas</a>: gates of your own.</li>
-    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/upgrading-to-5.md">Upgrading to 5.0</a>.</li>
   </ul>
 </section>
 
 <footer style="display:grid;gap:14px"><nav class="series-nav" aria-label="Field guide pages">
 <a class="item" href="index.html"><span class="n">PAGE 1</span><span class="t">An Open Workflow</span><span class="small sub">What it keeps and what stays yours</span></a>
 <a class="item" href="ideas.html"><span class="n">PAGE 2</span><span class="t">Five Moments</span><span class="small sub">Where you steer the work</span></a>
-<a class="item" href="your-method.html"><span class="n">PAGE 3</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></a>
-<a class="item" href="journeys.html"><span class="n">PAGE 4</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
-<span class="item cur" aria-current="page"><span class="n">PAGE 5</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></span>
+<span class="item cur" aria-current="page"><span class="n">PAGE 3</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></span>
+<a class="item" href="core-skills.html"><span class="n">PAGE 4</span><span class="t">Core Skills</span><span class="small sub">The commands you steer with</span></a>
+<a class="item" href="journeys.html"><span class="n">PAGE 5</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
+<a class="item" href="software-delivery.html"><span class="n">PAGE 6</span><span class="t">Software Delivery</span><span class="small sub">Features, stories, bugs and review</span></a>
+<a class="item" href="light-tracking.html"><span class="n">PAGE 7</span><span class="t">Light Tracking</span><span class="small sub">Tasks with little ceremony</span></a>
+<a class="item" href="knowledge-base.html"><span class="n">PAGE 8</span><span class="t">Knowledge Base</span><span class="small sub">Topics, entries and sources</span></a>
+<a class="item" href="engineering-plugin.html"><span class="n">PAGE 9</span><span class="t">Engineering Plugin</span><span class="small sub">The optional method skills</span></a>
+<a class="item" href="your-method.html"><span class="n">PAGE 10</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></a>
+<a class="item" href="decisions-and-runs.html"><span class="n">PAGE 11</span><span class="t">Decisions and Runs</span><span class="small sub">What raises a decision, who answers</span></a>
+<a class="item" href="troubleshooting.html"><span class="n">PAGE 12</span><span class="t">Troubleshooting</span><span class="small sub">The refusals you will meet</span></a>
 </nav>
 <p class="foot"><span>MCP Task Orchestrator field guide. MIT licensed, open source.</span><a href="https://github.com/jpicklyk/task-orchestrator">github.com/jpicklyk/task-orchestrator</a></p></footer>
 </div>

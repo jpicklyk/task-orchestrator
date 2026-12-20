@@ -1,0 +1,271 @@
+<title>Software Delivery</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:10px;max-width:68ch}
+.say{font:500 14px/1.45 var(--mono);background:var(--sunk);border-radius:4px;padding:8px 12px;max-width:68ch}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Software delivery</h1>
+  <p class="lede">Features, stories and bugs, with notes each phase must hold, one independent review and your acceptance at the end.</p>
+</header>
+
+<section>
+  <p>This is the template <code>/task-orchestrator:start</code> recommends. It is ordinary config in <code>.taskorchestrator/config.yaml</code>: four item types, the notes each phase requires, the seats that fill them, and one decision class for your acceptance. This page shows what is in it, how a feature and a bug move through it, and how to change it. The <a href="journeys.html">journeys page</a> has the short version.</p>
+  <div class="grid3">
+    <div class="rule"><h3>Plan with you</h3><p>You agree the feature, its stories and their acceptance criteria before anything is written.</p></div>
+    <div class="rule"><h3>Build in seats</h3><p>One implementer per story or bug. Stories that do not depend on each other run together.</p></div>
+    <div class="rule"><h3>Review, then you</h3><p>A separate reviewer judges the finished feature once. You accept it or send it back.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The four item types</h2>
+  <div class="tscroll"><table>
+    <thead><tr><th>Type</th><th>What it is for</th><th>Seats</th><th>Review and acceptance</th></tr></thead>
+    <tbody>
+      <tr><td><code>feature</code></td><td>One result you want, planned once and judged as a whole. Holds its stories as children.</td><td>reviewer</td><td>Reviewed once after every story is done, then accepted by you.</td></tr>
+      <tr><td><code>story</code></td><td>A child of a feature: one piece that can be finished and judged on its own.</td><td>implementer</td><td>No review of its own; the feature review covers it.</td></tr>
+      <tr><td><code>bug</code></td><td>A defect that is diagnosed, then fixed against a test that fails first.</td><td>implementer</td><td>None. It closes when its notes are filled.</td></tr>
+      <tr><td><code>default</code></td><td>A small change your session makes itself. No seats, no queue note.</td><td>none</td><td>None. Closed with a short closure record.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A bug or a story needs no feature above it. A feature with a single result needs no stories either: one known change stays one item.</p>
+</section>
+
+<section>
+  <h2>Notes, and who writes them</h2>
+  <p>A note is a short required record attached to an item. Each phase lists the notes it needs, and the item cannot leave the phase until they are filled. Two kinds of writer appear below. A <strong>seat</strong> is an agent dispatched for one phase of one item (here, implementer and reviewer). The <strong>orchestrator</strong> is the session that drives the work, yours or a background one on a run. It fills no seat, and it writes the notes labelled <code>orchestrator</code>.</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Type</th><th>Phase</th><th>Note</th><th>Written by</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td>feature</td><td>queue</td><td><code>feature-summary</code></td><td>orchestrator, with you</td><td>The goal in two or three sentences, and what is out of scope.</td></tr>
+      <tr><td></td><td>queue</td><td><code>work-breakdown</code></td><td>orchestrator, with you</td><td><code>Items:</code> one line per story. <code>Edges:</code> one line per dependency, <code>A -&gt; B: reason</code>, or <code>none</code>.</td></tr>
+      <tr><td></td><td>work</td><td><code>session-tracking</code></td><td>orchestrator</td><td>The closure record: outcome, verification, what the diff does not show.</td></tr>
+      <tr><td></td><td>review</td><td><code>review-checklist</code></td><td>reviewer</td><td>The findings register, ending in a verdict.</td></tr>
+      <tr><td></td><td>review</td><td><code>acceptance</code></td><td>your decision</td><td>Filled only by your answered acceptance decision. Writing a body does not fill it.</td></tr>
+      <tr><td>story</td><td>queue</td><td><code>acceptance-criteria</code></td><td>orchestrator, with you</td><td>One line per criterion, <code>AC n: ...</code>, each something a test or a named command can show.</td></tr>
+      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>Which test covers which criterion, the self-review, and the command that was green at a commit.</td></tr>
+      <tr><td></td><td>work</td><td><code>session-tracking</code></td><td>orchestrator</td><td>The closure record.</td></tr>
+      <tr><td>bug</td><td>queue</td><td><code>diagnosis</code></td><td>orchestrator</td><td>Reproduction, root cause, fix approach, and the test file that gets the failing test.</td></tr>
+      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>The failing test seen before the fix, the self-review, and what the diff does not show.</td></tr>
+      <tr><td></td><td>work</td><td><code>session-tracking</code></td><td>orchestrator</td><td>The closure record.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Two more notes are optional: <code>delegation-metadata</code> (who did a delegated dispatch and how it went) and, on a feature, <code>orchestrator-confirmation</code>, where the orchestrator records how each review finding was settled. After a failed review the orchestrator also writes the reasons for the fix as an <code>amendments</code> note; the plan notes themselves are never edited.</p>
+  <p>The template has no separate planner seat. Planning notes are written by the orchestrator, which is where you step in: you agree them before they are stored.</p>
+  <p>Notes record only what the commit history, the diff and CI do not show. The <code>closure-notes</code> rule says so, and an item with nothing to add writes one sanctioned sentence instead of padding. The exact forms of the findings register and the closure record are fixed by rules the plugin serves, so they read the same in every project.</p>
+</section>
+
+<section>
+  <h2>Gates and the review phase</h2>
+  <p>Every item is in one phase: queue, work, review, or done. A transition into the next phase checks the gate first. If a required note is missing, the transition fails <code>gate_blocked</code> and names the missing keys. Ask &ldquo;why can&rsquo;t this advance?&rdquo; and the agent reads the gate and tells you which note is owed and by whom.</p>
+  <div class="grid2">
+    <div class="panel">
+      <h3>A story or a bug</h3>
+      <p>queue: its plan note is filled. work: the implementer fills <code>implementation-notes</code> and the orchestrator writes <code>session-tracking</code>. With no review notes, finishing work completes the item.</p>
+    </div>
+    <div class="panel">
+      <h3>A feature</h3>
+      <p>queue: summary and breakdown. While its stories run, it waits. When the last story is done it moves into review: the reviewer fills <code>review-checklist</code>, then your acceptance fills <code>acceptance</code>.</p>
+    </div>
+  </div>
+  <h3>How the review works</h3>
+  <ul>
+    <li><strong>One review, of the whole.</strong> It starts after every story is done and judges the merged result against the feature&rsquo;s goal and every story&rsquo;s acceptance criteria. The stories have no review of their own; each implementer self-reviews instead and records it in its notes.</li>
+    <li><strong>A separate reviewer.</strong> The reviewer is another agent, declared as a seat (<code>opus</code> at <code>medium</code> effort in the template), bound to the rules <code>review-scoping</code>, <code>review-cited-claims</code> and <code>seat-conduct</code>.</li>
+    <li><strong>A register, then a verdict.</strong> One line per finding, <code>B1:</code> for a blocking finding and <code>O1:</code> for an observation, ending in exactly one of <code>Verdict: Pass</code>, <code>Verdict: Pass with observations</code> or <code>Verdict: Fail</code>.</li>
+    <li><strong>Every finding is settled.</strong> The orchestrator writes one line per finding in <code>orchestrator-confirmation</code>, ending <code>N of N disposed</code>. A blocking finding counts only as fixed. The original reviewer re-checks the fixes.</li>
+  </ul>
+  <p>Seats are enforced by the server only inside an open run, where a seat may write only its own notes and start only its own phase. Outside a run they are a signal that says who should write what.</p>
+</section>
+
+<section>
+  <h2>Set it up</h2>
+  <ol class="steps">
+    <li>Install the server and the plugin as in <a href="start-here.html">Start here</a>. Install the <a href="engineering-plugin.html">engineering plugin</a> too if you want the recommended method skills.</li>
+    <li>In your project, run <span class="say">/task-orchestrator:start</span> It checks the connection, creates the project&rsquo;s root item (named after the folder, which you confirm) and writes the <code>project:</code> block of the config.</li>
+    <li>Choose <strong>Software delivery (recommended)</strong>. Setup appends the template below that block, as written. It uses the engineering variant when the engineering plugin&rsquo;s skills are in your session, and the base variant when they are not. The two differ only in the seats&rsquo; <code>skills</code> lists.</li>
+    <li>Setup validates the file, pushes it to the server and seeds the bundled rules. A problem comes back as a path and a reason, and nothing is stored until it is fixed.</li>
+    <li>Setup also registers a second entry, the director entry, which answers decisions. Accepting a feature needs it, so do not skip it with <code>--no-director</code> if you want software delivery.</li>
+  </ol>
+  <p>A template is applied only to a config that has none of <code>work_item_schemas</code>, <code>traits</code>, <code>decision_classes</code> or <code>orchestrator</code> yet. Running setup again on a configured project leaves the file alone and says so. To change it afterwards, use <code>/task-orchestrator:tune</code> below.</p>
+</section>
+
+<section>
+  <h2>What the template writes</h2>
+  <p>A trimmed excerpt of the engineering variant. The template&rsquo;s <code>description</code> and <code>guidance</code> text on each note is left out here, and so are the trait definitions: they are redeclared in the file so it also works on a server that has none. The first three keys are the plugin&rsquo;s own settings.</p>
+<pre>extensions:
+  claude-code:
+    steering: workflow
+    plan_approval: dispatch
+    template: {name: software-delivery, version: 2, variant: engineering-skills}
+
+decision_classes:
+  acceptance:
+    answerers: director-or-human
+    severity: high
+    freeform: true
+
+orchestrator:
+  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
+
+work_item_schemas:
+  feature:
+    lifecycle: auto
+    default_traits: [delegated, session-tracked, reviewed]
+    seats:
+      - name: reviewer
+        phase: review
+        model: opus
+        effort: medium
+        skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review]
+        rules: [review-scoping, review-cited-claims, seat-conduct]
+    notes:
+      - {key: feature-summary, role: queue, required: true, seat: orchestrator}
+      - {key: work-breakdown,  role: queue, required: true, seat: orchestrator}
+      - key: acceptance
+        role: review
+        required: true
+        seat: orchestrator
+        satisfied_by: {decision_class: acceptance, options: [accept], conditional_options: [accept-on-green]}
+
+  story:
+    lifecycle: auto
+    default_traits: [delegated, session-tracked]
+    seats:
+      - name: implementer
+        phase: work
+        enters: true
+        model: sonnet
+        effort: medium
+        skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]
+        rules: [closure-notes, commit-message, seat-conduct]
+    notes:
+      - {key: acceptance-criteria,  role: queue, required: true, seat: orchestrator}
+      - {key: implementation-notes, role: work,  required: true, seat: implementer}
+
+  bug:   # same implementer seat as story
+    notes:
+      - {key: diagnosis,            role: queue, required: true, seat: orchestrator}
+      - {key: implementation-notes, role: work,  required: true, seat: implementer}
+
+  default:
+    lifecycle: auto
+    default_traits: [session-tracked]
+    notes: []</pre>
+  <div class="tscroll"><table>
+    <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>steering</code></td><td><code>workflow</code>: Claude sizes work, does small fixes inline and delegates larger work. <code>schema</code>: the schemas alone set the process. <code>off</code>: the orchestration hooks stay silent.</td></tr>
+      <tr><td><code>plan_approval</code></td><td>What an approved plan sets in motion. <code>dispatch</code>: create the items and dispatch agents. <code>inline</code>: create them and build them in this session (a seat that judges the work stays a separate agent). <code>materialize</code>: create the items and stop.</td></tr>
+      <tr><td><code>lifecycle: auto</code></td><td>A parent moves by itself as its children finish: starting a child starts a queued parent, and finishing the last child moves the feature into review.</td></tr>
+      <tr><td><code>seats</code></td><td>The agent that fills a phase, with its model and effort, the method <code>skills</code> it must load and the <code>rules</code> that bind it. A story or bug&rsquo;s implementer has <code>enters: true</code>, so it is the seat that starts the work phase.</td></tr>
+      <tr><td><code>satisfied_by</code></td><td>Ties the <code>acceptance</code> note to an answered decision of the <code>acceptance</code> class. See acceptance below.</td></tr>
+      <tr><td><code>orchestrator.rules</code></td><td>Rules the orchestrator follows: check the remote for existing work first, never delegate verification, keep closure notes to what the diff does not show, and complete a feature only after the review passes and every finding is settled.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The note keys, their fields, <code>seats</code> and <code>satisfied_by</code> are described in <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md">config reference</a> and <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/note-schemas.md">note schemas</a>. The full template files are under <code>claude-plugins/task-orchestrator/skills/manage-schemas/references/templates/</code> in the repository.</p>
+</section>
+
+<section>
+  <h2>A feature, start to finish</h2>
+  <p>The five steps use your own words. The commands in brackets are optional: the agent loads the same skill when you ask in plain language.</p>
+  <ol class="steps">
+    <li><strong>You describe it.</strong>
+      <div class="say">Break this down: report filters and columns can be saved as named views, with a CSV export and a dark-mode setting.</div>
+      <span>The <code>shape</code> skill reads your types, searches for work that already exists, and proposes: the feature with its <code>feature-summary</code>, each story with its <code>acceptance-criteria</code>, each dependency edge with its reason, any open question and any assumption it made. It ends with a plain question whether to create it. Nothing is written yet. A choice that is expensive to undo becomes an open question, which later becomes a decision you answer. A cheap one becomes a recorded <code>Assumption:</code> line.</span></li>
+    <li><strong>You agree.</strong> Say <code>yes</code>, or change the stories first. The plan is stored as a document, then the feature, stories, edges and queue notes are written in one call. You get the items with their ids, what can start and what waits.</li>
+    <li><strong>You ask for it to be built.</strong>
+      <div class="say">Build it.</div>
+      <span>With <code>plan_approval: dispatch</code>, approving a plan in plan mode does this for you. Each story is handed to an implementer. The implementer fills <code>implementation-notes</code>: one <code>AC n -&gt; test</code> line per criterion, a self-review line, and a <code>Verified:</code> line with the command and the commit. The orchestrator writes each <code>session-tracking</code>.</span></li>
+    <li><strong>A question reaches you.</strong> If a story hits a choice it should not make alone, it raises a decision and the story waits. Ask <span class="say">what needs me?</span> to see the open ones, and answer. See <a href="decisions-and-runs.html">decisions and runs</a>.</li>
+    <li><strong>The review.</strong> When the last story is done, the feature enters review. The reviewer writes its register and verdict; the orchestrator settles every finding. On <code>Fail</code>, the fixes go back to an implementer and the original reviewer checks them.</li>
+    <li><strong>You accept it.</strong>
+      <div class="say">/task-orchestrator:accept</div>
+      <span>See acceptance below.</span></li>
+  </ol>
+</section>
+
+<section>
+  <h2>A bug, start to finish</h2>
+  <ol class="steps">
+    <li><strong>You report it.</strong>
+      <div class="say">Fix this: the date filter drops the last day of the range.</div>
+      <span>For several at once, list them in one message (&ldquo;fix these three bugs: ...&rdquo;) and each becomes a <code>bug</code> item. A single change your session will make itself is better filed as a <code>default</code> item, which has no seats or queue note.</span></li>
+    <li><strong>It is diagnosed.</strong> The orchestrator writes <code>diagnosis</code> before the work starts: the reproduction steps, the root cause, the fix approach and which test file gets the failing test. Read it; it is the plan.</li>
+    <li><strong>The test fails first.</strong> The implementer writes the test, runs it, and opens <code>implementation-notes</code> with <code>Red-first: &lt;command&gt; red at &lt;sha&gt;, &lt;the failing test&gt;</code>. Then it fixes the bug and adds a <code>Self-review:</code> line, and anything the diff does not show: where the fix departs from the diagnosis, decisions left open, work not done.</li>
+    <li><strong>It closes.</strong> A bug has no review phase and no acceptance gate, so it is done when its notes are filled and the orchestrator has written the closure record. You may still ask <span class="say">is this done?</span> to see the card.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Stories that run together</h2>
+  <p>Stories with no unmet dependency can run at the same time. The first group is the stories with no blocker, the next is the stories whose blockers are all in earlier groups. You do not design these groups; they come from the edges in <code>work-breakdown</code>.</p>
+  <pre>Items:
+- serializer: CSV serializer for report rows, with quoting rules
+- button: Export button on the report screen, calls the serializer
+- dark-mode: dark-mode setting on the preferences screen
+Edges:
+serializer -&gt; button: the button needs the serializer to exist
+</pre>
+  <p>Here the serializer and the dark-mode story start together, and the button starts when the serializer is done. Two rules keep this honest:</p>
+  <ul>
+    <li><strong>An edge needs a real reason.</strong> Something one story cannot start or be judged without. An order you would merely prefer is a rank (a place in the order), which holds nothing back.</li>
+    <li><strong>Parallel stories must not touch the same thing.</strong> Two stories that edit one file or one record should be ordered with an edge or made one story, unless the run serializes them with a lock.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Acceptance</h2>
+  <p>The review is an agent&rsquo;s check. Acceptance is your verdict, and the feature cannot complete without it, because the <code>acceptance</code> note is satisfied only by your answered decision.</p>
+  <p>Run <code>/task-orchestrator:accept</code> (or say &ldquo;is this done?&rdquo;). It shows one card with four lines, each pass or fail:</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>Line</th><th>Passes when</th></tr></thead>
+    <tbody>
+      <tr><td>Review</td><td>The register&rsquo;s verdict is <code>Pass</code> or <code>Pass with observations</code>.</td></tr>
+      <tr><td>Findings</td><td>The dispositions note ends <code>N of N disposed</code>.</td></tr>
+      <tr><td>Build</td><td>The closure record&rsquo;s <code>Verified:</code> command was green at the current head, or is run once there.</td></tr>
+      <tr><td>Decisions</td><td>Nothing under the feature is waiting for an answer.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>Yes.</strong> Your words are recorded as the answer to the <code>accept</code> option, with the review, build and decisions claims attached. The feature can then complete. When it came from a run, the Ship step finishes it after the merge.</li>
+    <li><strong>Send it back.</strong> Tell it why. The reason is written as a numbered ruling in the <code>amendments</code> note, and a fix cycle addresses it. Run accept again when the fix has landed.</li>
+    <li><strong>Yes, ahead of time.</strong> Say &ldquo;yes, and accept on green&rdquo; when you approve the plan. That records a conditional grant: when the finished feature&rsquo;s card passes every line, the <code>accept-on-green</code> option answers for you. A plain yes to a plan is not a grant, and a failing line still brings the card to you.</li>
+  </ul>
+  <p>The class is <code>director-or-human</code>, so it is answered on the director entry, in your session or the <a href="decisions-and-runs.html">director</a>, and it is high severity. Free text is allowed as an answer.</p>
+</section>
+
+<section>
+  <h2>Loosen or tighten it</h2>
+  <p>Run <code>/task-orchestrator:tune</code> and say what you want. It reads your effective config and, for a question like &ldquo;what does review cost?&rdquo;, answers from the server&rsquo;s reports and writes nothing. For a change it proposes the exact edit, its expected effect, the figure that will show it, and how to undo it, then stops. Only your yes to that exact change writes it. It validates, pushes with a version check, reports any item in flight it affects, and names the rollback to the previous version.</p>
+  <div class="tscroll"><table>
+    <thead><tr><th>You say</th><th>It changes</th></tr></thead>
+    <tbody>
+      <tr><td>Reviews are too expensive.</td><td>The reviewer seat&rsquo;s <code>model</code> or <code>effort</code>.</td></tr>
+      <tr><td>Use our own review method.</td><td>The seat&rsquo;s <code>skills</code> list: your skill replaces the engineering ones. See <a href="your-method.html">your method</a>.</td></tr>
+      <tr><td>Agents must follow our commit and test conventions.</td><td>A rule file in <code>.taskorchestrator/rules/</code>, and its key added to the seat&rsquo;s <code>rules</code>.</td></tr>
+      <tr><td>Plan approval should only create the items.</td><td><code>plan_approval: materialize</code>.</td></tr>
+      <tr><td>Add a gate: stories need a security note.</td><td>A new required note entry on <code>story</code>, with its guidance.</td></tr>
+      <tr><td>Skip the feature review.</td><td>Removes the <code>reviewed</code> trait from the feature&rsquo;s <code>default_traits</code>. The feature then has no review phase, and its accept card passes the review line; your acceptance stays.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tune can change types, gates, notes, seats, traits and decision classes in the config, and your project rules. It cannot change the plugin&rsquo;s own protocol rules or server settings; it says so instead.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="engineering-plugin.html">The engineering plugin</a>: the method skills this template binds, and how to replace them.</li>
+    <li><a href="decisions-and-runs.html">Decisions and runs</a>: what raises a decision and who answers it.</li>
+    <li><a href="troubleshooting.html">Troubleshooting</a>: gate and seat refusals.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md">Workflow guide</a> and <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md">config reference</a>.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

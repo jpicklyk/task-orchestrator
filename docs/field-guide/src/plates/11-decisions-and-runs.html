@@ -1,0 +1,151 @@
+<title>Decisions and Runs</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:8px;max-width:68ch}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Decisions and runs</h1>
+  <p class="lede">How work asks you a question, how a set of items is held together in a run, and what you see and do about both.</p>
+</header>
+
+<section>
+  <h2>A decision</h2>
+  <p>A <em>decision</em> is a question the work should not settle alone. An agent raises it instead of guessing, and the item it concerns can be blocked until it is answered. Typical causes:</p>
+  <ul>
+    <li>The plan says one thing and the code does another, and an agent needs a ruling (class <code>deviation</code>).</li>
+    <li>An agent needs a fact only you have (class <code>question</code>).</li>
+    <li>A seat has used up its attempts on an item and the run stops (class <code>attempt-cap</code>, raised by the server itself).</li>
+    <li>A finished item waits for your verdict (an acceptance decision, raised by <code>/task-orchestrator:accept</code>).</li>
+    <li>A class you declared yourself, such as a release gate.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What a decision card shows</h2>
+  <div class="tscroll"><table>
+    <tr><th>Field</th><th>What it tells you</th></tr>
+    <tr><td>Class and severity</td><td>The kind of question, how urgent it is, and whether it is overdue.</td></tr>
+    <tr><td>Question</td><td>One short question.</td></tr>
+    <tr><td>Options</td><td>One to eight choices, each with a key, a label and the consequence of choosing it.</td></tr>
+    <tr><td>Recommended</td><td>The option the agent would pick. It may be absent.</td></tr>
+    <tr><td>Evidence</td><td>The background and links (items, notes, commits) the answer rests on. Ask for it when it is not shown.</td></tr>
+    <tr><td>Status</td><td>Open, acknowledged (seen, not settled), answered or withdrawn.</td></tr>
+  </table></div>
+  <p>An answer records the option you chose, your reason and who decided. It is final. An answer never moves the item: the orchestrator reads it and resumes the item, so a decision can sit answered while its item still reads blocked until that happens.</p>
+</section>
+
+<section>
+  <h2>Who may answer</h2>
+  <p>The class sets who may answer. It is project config, and the three built-in classes can be changed or joined by your own.</p>
+  <div class="tscroll"><table>
+    <tr><th>Answerers</th><th>Meaning</th></tr>
+    <tr><td><code>human-only</code></td><td>Only you.</td></tr>
+    <tr><td><code>director-or-human</code></td><td>You, or the director when it holds the authority to decide. This is the default for a new class.</td></tr>
+    <tr><td><code>any-actor</code></td><td>Anyone, an agent included.</td></tr>
+  </table></div>
+  <div class="tscroll"><table>
+    <tr><th>Built-in class</th><th>Answerers</th><th>Severity</th></tr>
+    <tr><td><code>question</code></td><td><code>any-actor</code></td><td>low</td></tr>
+    <tr><td><code>deviation</code></td><td><code>director-or-human</code></td><td>normal, reads more urgent after four hours</td></tr>
+    <tr><td><code>attempt-cap</code></td><td><code>director-or-human</code></td><td>high</td></tr>
+  </table></div>
+  <p>To make a class yours alone, declare it in <code>.taskorchestrator/config.yaml</code>:</p>
+  <pre>decision_classes:
+  release-gate:
+    answerers: human-only
+    severity: high
+    expires_after: 86400</pre>
+  <p>A <code>human-only</code> class needs a human credential, so a local server running with no authentication cannot answer it.</p>
+  <p>An overdue decision is only marked more urgent; nothing else happens to it. The full list of keys, including <code>autonomy</code> and <code>freeform</code>, is in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#decision-classes-decision_classes">config reference</a>.</p>
+</section>
+
+<section>
+  <h2>Orchestrator and director</h2>
+  <p>Two roles sit above the agents that do the work. The same session can play either; it is a mode.</p>
+  <div class="grid2">
+    <div class="rule"><h3>Orchestrator</h3><p>Drives work: sizes it, dispatches agents, advances items and resumes an item once its decision is answered. Your session is the orchestrator by default. It records your words when you answer, and it answers for you only if you told it to go on without you, and then only an ordinary decision in a class that allows it. Every such answer is reported to you.</p></div>
+    <div class="rule"><h3>Director</h3><p>Decides and never drives. In director mode your session works the decision inbox, answers what its class and the evidence allow, and passes the rest to you. It does not read your code or notes; it hands work to background orchestrators. Enter it with <code>/task-orchestrator:director</code> and leave with <code>/task-orchestrator:director off</code>.</p></div>
+  </div>
+  <p>The director passes a decision to you when its class is <code>human-only</code>, there is no recommended option, the evidence favours none, the answer would contradict an earlier ruling, the decision is high severity or overdue, it turns on risk, cost or what to build, or it needs something only you can do.</p>
+  <p>Answering and the director's run controls use a second server connection, the director entry. <code>/task-orchestrator:start</code> registers it next to the main one. If the director's tools are missing, run <code>/task-orchestrator:director off</code>, then ask <code>/task-orchestrator:start</code> to register the director entry.</p>
+</section>
+
+<section>
+  <h2>A run</h2>
+  <p>Most work needs no run. A <em>run</em> is a bounded pass over a set of items, started when an orchestrator hands several items to several agents at once. The server, not a prompt, holds its limits:</p>
+  <ul>
+    <li>Which agent may touch which item. Inside a run each agent holds one seat on one item and may only start its own phase and write its own notes.</li>
+    <li>How many attempts a seat gets, and how many seats are active at once.</li>
+    <li>When a person has to weigh in.</li>
+  </ul>
+  <p>You start one in words: &ldquo;build these three stories&rdquo; or &ldquo;run the wave&rdquo;. To continue one that is open, ask to resume that run. You can lower the limits, and your config can cap them:</p>
+  <pre>runs:
+  stall_after: 900
+  budgets:
+    attempts_per_seat: 3
+    max_active_seats: 4</pre>
+  <p>An agent that has gone quiet for longer than <code>stall_after</code> seconds reads as silent on the board. Nothing is ended or raised for it; it is a signal to look.</p>
+</section>
+
+<section>
+  <h2>Reading the board</h2>
+  <p>Ask <code>/task-orchestrator:work-summary board</code>, or say &ldquo;what needs me&rdquo;. It answers from one read and never enters director mode:</p>
+  <pre>Board: 9f3a1c22
+Needs you:
+  decision waiting on you: 1  3f2a9c1e
+  run paused: 1  5e6f7a8b
+Decisions: 2 pending (unrouted 0, director 1, user 1), 0 overdue
+Runs: 1
+  5e6f7a8b "Docs wave" open  work 2  review 1  terminal 3  ready 1  inFlight 2  waiting 0  silentSeats 0  decisions 2
+Blocked: 1 (awaiting_decision 1)</pre>
+  <p>The &ldquo;Needs you&rdquo; lines are the place to start. They name what to do next:</p>
+  <div class="tscroll"><table>
+    <tr><th>Line</th><th>What to do</th></tr>
+    <tr><td>decision, no answerer yet</td><td>Answer it, or say &ldquo;hand these to the director&rdquo;. A <code>human-only</code> decision cannot be handed over.</td></tr>
+    <tr><td>decision waiting on you</td><td>Answer it (see below).</td></tr>
+    <tr><td>decision with the director</td><td>Nothing, unless the director passes it to you.</td></tr>
+    <tr><td>overdue decision</td><td>Answer it first.</td></tr>
+    <tr><td>answered, needs resume</td><td>Ask the orchestrator to resume the item.</td></tr>
+    <tr><td>run paused</td><td>Read the pause reason; see Pausing and resuming.</td></tr>
+    <tr><td>orchestrator silent, silent seat</td><td>Check the session or agent that runs it. Ask for the run&rsquo;s frontier to see which.</td></tr>
+    <tr><td>blocked by hand, blocked on a resource</td><td>Ask why it is blocked, then resume it when the cause is gone.</td></tr>
+  </table></div>
+  <p>The board shows ids, counts and short reasons, never note bodies. To read one question in full, ask for that decision by its id.</p>
+</section>
+
+<section>
+  <h2>Answering</h2>
+  <ol class="steps">
+    <li>Ask <code>/task-orchestrator:work-summary board</code> to see what waits.</li>
+    <li>Ask to see the decision with its evidence.</li>
+    <li>Tell the session your choice in your own words, for example &ldquo;take the spec, and keep the link at 24 hours&rdquo;. Your words are recorded as the reason, and the option you chose as the answer.</li>
+    <li>If the item was blocked on the decision, the orchestrator resumes it and re-dispatches the agent with your ruling. The board shows &ldquo;answered, needs resume&rdquo; until it does.</li>
+  </ol>
+  <p>A free-text answer is accepted only on a class that allows it, such as <code>question</code>. An answer that is already given cannot be changed; a second attempt reports that the decision is closed. A decision no longer needed can be withdrawn.</p>
+</section>
+
+<section>
+  <h2>Pausing and resuming</h2>
+  <div class="tscroll"><table>
+    <tr><th>Pause</th><th>How it happens</th><th>How it ends</th></tr>
+    <tr><td>Manual</td><td>You or the director pause the run. The agent that opened it cannot.</td><td>Resume it.</td></tr>
+    <tr><td>Attempts</td><td>A seat reached its attempt limit. The server raises an <code>attempt-cap</code> decision.</td><td>Answer it with <code>allow_one</code>, <code>skip_item</code> or <code>stop</code>, or close the run. Resume does not apply.</td></tr>
+  </table></div>
+  <p>While a run is paused, its agents cannot start new phases. Closing a run ends it with a reason (completed, cancelled, failed or abandoned). A completed close is refused while a seat is still active, and a close leaves open decisions open. A closed run can be summarized afterwards; see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/reporting.md">Reporting</a>.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="troubleshooting.html">Troubleshooting</a>: the refusals you meet when an item will not move.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md#runs-seats-and-decisions">Workflow guide: runs, seats and decisions</a>.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#runs-runs">Config reference: runs and decision classes</a>.</li>
+  </ul>
+</section>
+
+<!--NAV-->
+</div>

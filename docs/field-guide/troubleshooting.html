@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Troubleshooting</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>/* layout: a numbered page. Heavy top rule, one thesis, short sections, page index at the foot. */
+:root{
+  --bg:#F1F3F6; --surface:#FFFFFF; --sunk:#E5E9EE; --ink:#152232; --muted:#556375; --line:#C8D0DA;
+  --accent:#1565D8;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E151E; --surface:#16202C; --sunk:#0A1017; --ink:#E4EAF2; --muted:#96A4B6; --line:#2B3A4C;
+    --accent:#62A6FF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E151E; --surface:#16202C; --sunk:#0A1017; --ink:#E4EAF2; --muted:#96A4B6; --line:#2B3A4C;
+  --accent:#62A6FF;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body)}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:20px;padding-block:28px 48px;display:flex;flex-direction:column;gap:44px}
+.plate-head{border-top:6px solid var(--ink);padding-top:14px;display:grid;gap:12px}
+.series{font:500 12px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0;max-width:none}
+h1{font:700 clamp(40px,7.2vw,70px)/.95 var(--display);text-transform:uppercase;margin:0;text-wrap:balance;max-width:16ch}
+.lede{font-size:19px;line-height:1.45;max-width:60ch}
+h2{font:600 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+h3{font:600 15px/1.3 var(--body);margin:0}
+section{display:grid;gap:16px;min-width:0}
+p{margin:0;max-width:68ch}
+.sub{color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+a{color:var(--accent)}
+figure{margin:0;display:grid;gap:10px;min-width:0}
+figcaption{font-size:14px;color:var(--muted);max-width:76ch}
+ul{margin:0;padding-left:1.2rem;display:grid;gap:6px;max-width:68ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px;min-width:0;display:grid;gap:12px;align-content:start}
+svg.d{display:block;width:100%;height:auto}
+svg.flow{max-width:540px;margin-inline:auto}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.grid2>*,.grid3>*{min-width:0}
+pre{margin:0;font:400 13px/1.5 var(--mono);background:var(--sunk);border-radius:4px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.rule{border-top:2px solid var(--ink);padding-top:10px;display:grid;gap:6px;align-content:start}
+.series-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));column-gap:20px;border-top:6px solid var(--ink);padding-top:6px}
+.series-nav .item{display:grid;gap:4px;padding-block:10px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line);align-content:start}
+.series-nav .n{font:500 11px/1.3 var(--mono);letter-spacing:.08em;color:var(--muted)}
+.series-nav .t{font:600 21px/1 var(--display);text-transform:uppercase}
+.series-nav .sub{font-size:14px}
+.series-nav .cur .t{color:var(--accent)}
+.series-nav a.item:hover .t{text-decoration:underline}
+.foot{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* diagram vocabulary */
+.d text{font-family:var(--body);font-size:14px;fill:var(--ink)}
+.d .s{font-size:12.5px}
+.d .b{font-weight:600}
+.d .mu{fill:var(--muted)}
+.d .bx{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.d .core{fill:var(--sunk);stroke:var(--accent);stroke-width:2.5}
+.d .yours{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.d .l{stroke:var(--ink);stroke-width:1.5;fill:none}
+.d .ah{fill:var(--ink)}
+</style>
+</head>
+<body>
+<svg class="d" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+</defs></svg>
+
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 12 of 12</span></p>
+  <h1>Troubleshooting</h1>
+  <p class="lede">The refusals you meet when an item will not move: what each looks like, what it means and what to do.</p>
+</header>
+
+<section>
+  <p>A refusal is the server doing its job, not a failure. Every one carries a code and a <code>fix</code> line saying what to change. Ask <code>/task-orchestrator:learn</code> &ldquo;why is this item blocked&rdquo; to have one explained against your own item. The full list of codes is the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/api-reference.md#error-catalog">error catalog</a>.</p>
+  <div class="tscroll"><table>
+    <tr><th>You see</th><th>Jump to</th></tr>
+    <tr><td><code>gate_blocked</code> with missing notes</td><td><a href="#note">A note is missing</a></td></tr>
+    <tr><td><code>dependency_unmet</code></td><td><a href="#blocker">A blocker is not finished</a></td></tr>
+    <tr><td><code>claim_held</code>, <code>not_claim_holder</code></td><td><a href="#claim">Another agent holds the item</a></td></tr>
+    <tr><td><code>invalid_transition</code> on complete</td><td><a href="#review">The item has a review phase</a></td></tr>
+    <tr><td>Item blocked, reason <code>awaiting_decision</code></td><td><a href="#awaiting">The item waits for a decision</a></td></tr>
+    <tr><td><code>gate_blocked</code> with an independence reason</td><td><a href="#independence">Independence</a></td></tr>
+    <tr><td><code>seat_forbidden</code>, <code>note_owned_by_other</code>, <code>run_paused</code></td><td><a href="#seat">A seat steps outside its lane</a></td></tr>
+    <tr><td><code>schema_pinned_conflict</code>, <code>stale: true</code></td><td><a href="#pin">A stale schema pin</a></td></tr>
+    <tr><td>Tools missing, <code>unavailable</code></td><td><a href="#server">The server is unreachable</a></td></tr>
+    <tr><td>Commands or skills behave like an older version</td><td><a href="#plugin">Plugin cache drift</a></td></tr>
+  </table></div>
+</section>
+
+<section id="note">
+  <h2>A note is missing</h2>
+  <p><strong>Looks like:</strong> a start or complete fails <code>gate_blocked</code>, and <code>detail.missing</code> names the notes the phase still needs, each with the seat that owes it.</p>
+  <p><strong>Means:</strong> the item&rsquo;s schema requires those notes before it can leave this phase. Nothing is wrong with the item.</p>
+  <p><strong>Do:</strong> have the notes written, by the seat that owns each. Ask &ldquo;what notes does this item need&rdquo;; the answer comes from the item&rsquo;s gate. Do not fill another seat&rsquo;s note yourself unless you mean to. If the gate itself is wrong for your project, change the schema with <code>/task-orchestrator:tune</code>.</p>
+</section>
+
+<section id="blocker">
+  <h2>A blocker is not finished</h2>
+  <p><strong>Looks like:</strong> starting an item fails <code>dependency_unmet</code> and lists its blockers with their roles.</p>
+  <p><strong>Means:</strong> a <code>blocks</code> edge points at it from work that has not reached the role the edge requires, <code>terminal</code> unless the edge says earlier.</p>
+  <p><strong>Do:</strong> finish the blockers, or ask for the blocked list (<code>/task-orchestrator:work-summary</code> shows it) to see what each waits on. If an edge is wrong, remove it. A transition that finishes a blocker reports the items it freed.</p>
+</section>
+
+<section id="claim">
+  <h2>Another agent holds the item</h2>
+  <p><strong>Looks like:</strong> <code>claim_held</code> with <code>expiresAt</code> and <code>retryAfterMs</code>, or <code>not_claim_holder</code> on a transition or note write. A request for the next item can also come back empty with the reason <code>claim_held</code>.</p>
+  <p><strong>Means:</strong> a claim leases one item to one agent for a limited time, and only the holder may move it. <code>claim_held</code> is temporary. <code>not_claim_holder</code> means the caller is not the holder and will not become one by retrying.</p>
+  <p><strong>Do:</strong> wait for the claim to expire or the holder to release it, or pick another item. Never work around a claim by editing the item from a second session. Claims are optional; see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/fleet-deployment.md#rolling-out-claim-mode">claim mode</a> for how to roll them out.</p>
+</section>
+
+<section id="review">
+  <h2>The item has a review phase</h2>
+  <p><strong>Looks like:</strong> a <code>complete</code> from queue or work fails <code>invalid_transition</code>, and <code>allowed</code> lists <code>start</code>.</p>
+  <p><strong>Means:</strong> when an item&rsquo;s schema has a review phase, it reaches done only from review, or by <code>cancel</code>. When the last child of an automatic parent finishes, the parent moves into review rather than done.</p>
+  <p><strong>Do:</strong> start the item into review and let the reviewer seat do its part. If you did not want review for this type, remove its review notes from the schema; the engine does not skip it.</p>
+</section>
+
+<section id="awaiting">
+  <h2>The item waits for a decision</h2>
+  <p><strong>Looks like:</strong> the item is in the blocked role with reason <code>awaiting_decision</code>, and the board shows a pending decision or &ldquo;answered, needs resume&rdquo;.</p>
+  <p><strong>Means:</strong> an agent stopped and asked. An answer never resumes the item by itself.</p>
+  <p><strong>Do:</strong> answer the decision, then ask the orchestrator to resume the item. See <a href="decisions-and-runs.html">decisions and runs</a>. A cascade will not move a blocked item either, so a parent can look stuck while a child waits.</p>
+</section>
+
+<section id="independence">
+  <h2>Independence</h2>
+  <p><strong>Looks like:</strong> <code>gate_blocked</code> with an empty <code>missing</code> and a violation whose gate is <code>independence</code>.</p>
+  <p><strong>Means:</strong> a note that must be written independently of another seat, such as a blind test plan, was written by the same identity as that seat&rsquo;s notes. The server compares who wrote them. It reports this by default and blocks only when your config sets the mode to reject:</p>
+  <pre>independence:
+  mode: warn          # "off" | warn (default) | reject
+  require_verified: false</pre>
+  <p><strong>Do:</strong> have a separate agent, in its own seat, write the independent note. A note may waive its own same-author finding when its first line is exactly <code>independence: temporal-only</code> and it was written after the notes it would conflict with. That waiver is for a conscious, accepted trade, not a way past the gate. <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#independence-a2">Config format</a> has the rest.</p>
+</section>
+
+<section id="seat">
+  <h2>A seat steps outside its lane</h2>
+  <p><strong>Looks like:</strong> <code>seat_forbidden</code>, <code>note_owned_by_other</code> (naming the owner seat) or <code>run_paused</code>.</p>
+  <p><strong>Means:</strong> inside an open run, an agent&rsquo;s token only lets it start its own phase and write its own notes. <code>run_paused</code> means the run is paused, by hand or because a seat hit its attempt limit.</p>
+  <p><strong>Do:</strong> leave the note or phase to its seat. For a pause, see <a href="decisions-and-runs.html">pausing and resuming</a>. A note owned by another seat is final for the agent; it should log a finding instead of taking it over.</p>
+</section>
+
+<section id="pin">
+  <h2>A stale schema pin</h2>
+  <p><strong>Looks like:</strong> an item shows <code>stale: true</code>, or a note write fails <code>schema_pinned_conflict</code>.</p>
+  <p><strong>Means:</strong> each item is pinned to the config versions current when it was created, so a later change to your schemas never alters work already under way. The newer schema now requires a note the pinned one lacks.</p>
+  <p><strong>Do:</strong> if you want the item on the new schema, ask to repin it, then write the note. If not, leave it: the old gates still apply. Repinning is also taken when an item changes type, moves root, changes traits or is reopened.</p>
+</section>
+
+<section id="server">
+  <h2>The server is unreachable</h2>
+  <p><strong>Looks like:</strong> the Task Orchestrator tools are missing from the session, <code>/mcp</code> does not list the server as connected, or a call answers <code>unavailable</code> with <code>retryAfterMs</code>.</p>
+  <p><strong>Means:</strong> the server is down or still starting, or it declined load for a moment (<code>unavailable</code> is safe to retry after the wait).</p>
+  <p><strong>Do:</strong> with the container setup from the quick start, check <code>docker ps</code> lists <code>mcp-task-orchestrator-http</code>, that <code>docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready</code> succeeds, and read <code>docker logs mcp-task-orchestrator-http</code>. Then restart Claude Code and run <code>/mcp</code>. <code>/task-orchestrator:start</code> reads what the session is connected to and routes a missing or unreachable server to the fix.</p>
+</section>
+
+<section id="plugin">
+  <h2>Plugin cache drift</h2>
+  <p><strong>Looks like:</strong> a skill or command behaves like an older version than you installed, or a command from this guide is missing.</p>
+  <p><strong>Means:</strong> a third-party marketplace does not update itself, and the plugin and server share a major version. A new plugin also reaches a session only when that session starts.</p>
+  <p><strong>Do:</strong> update both, then start a new session:</p>
+  <pre>/plugin marketplace update task-orchestrator-marketplace
+/plugin update task-orchestrator@task-orchestrator-marketplace
+/plugin update task-orchestrator-engineering@task-orchestrator-marketplace</pre>
+  <p>Leave out the last line if you do not use the engineering plugin. Check the plugin and the server image are on the same major version in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/plugin-skills-hooks.md#compatibility-with-the-server">compatibility table</a>.</p>
+</section>
+
+<section>
+  <h2>Where next</h2>
+  <ul>
+    <li><a href="decisions-and-runs.html">Decisions and runs</a>.</li>
+    <li><a href="start-here.html">Start here</a>, for install and setup.</li>
+    <li><a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md">Workflow guide</a>.</li>
+  </ul>
+</section>
+
+<footer style="display:grid;gap:14px"><nav class="series-nav" aria-label="Field guide pages">
+<a class="item" href="index.html"><span class="n">PAGE 1</span><span class="t">An Open Workflow</span><span class="small sub">What it keeps and what stays yours</span></a>
+<a class="item" href="ideas.html"><span class="n">PAGE 2</span><span class="t">Five Moments</span><span class="small sub">Where you steer the work</span></a>
+<a class="item" href="start-here.html"><span class="n">PAGE 3</span><span class="t">Start Here</span><span class="small sub">Install, set up, begin</span></a>
+<a class="item" href="core-skills.html"><span class="n">PAGE 4</span><span class="t">Core Skills</span><span class="small sub">The commands you steer with</span></a>
+<a class="item" href="journeys.html"><span class="n">PAGE 5</span><span class="t">Journeys</span><span class="small sub">Software, light tracking, knowledge</span></a>
+<a class="item" href="software-delivery.html"><span class="n">PAGE 6</span><span class="t">Software Delivery</span><span class="small sub">Features, stories, bugs and review</span></a>
+<a class="item" href="light-tracking.html"><span class="n">PAGE 7</span><span class="t">Light Tracking</span><span class="small sub">Tasks with little ceremony</span></a>
+<a class="item" href="knowledge-base.html"><span class="n">PAGE 8</span><span class="t">Knowledge Base</span><span class="small sub">Topics, entries and sources</span></a>
+<a class="item" href="engineering-plugin.html"><span class="n">PAGE 9</span><span class="t">Engineering Plugin</span><span class="small sub">The optional method skills</span></a>
+<a class="item" href="your-method.html"><span class="n">PAGE 10</span><span class="t">Your Method</span><span class="small sub">Your skills and rules</span></a>
+<a class="item" href="decisions-and-runs.html"><span class="n">PAGE 11</span><span class="t">Decisions and Runs</span><span class="small sub">What raises a decision, who answers</span></a>
+<span class="item cur" aria-current="page"><span class="n">PAGE 12</span><span class="t">Troubleshooting</span><span class="small sub">The refusals you will meet</span></span>
+</nav>
+<p class="foot"><span>MCP Task Orchestrator field guide. MIT licensed, open source.</span><a href="https://github.com/jpicklyk/task-orchestrator">github.com/jpicklyk/task-orchestrator</a></p></footer>
+</div>
+</body>
+</html>
