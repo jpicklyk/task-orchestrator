@@ -172,13 +172,18 @@ jobs:
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
+    # Pinned with its published sha256, because the step runs in a job that can write releases and mint
+    # OIDC tokens. To update, change both values: the digest is on the release's asset list.
     - name: Install mcp-publisher
       if: steps.release.outputs.prerelease != 'true'
+      env:
+        MCP_PUBLISHER_VERSION: v1.8.41
+        MCP_PUBLISHER_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
       run: |
-        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-        URL="https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${OS}_${ARCH}.tar.gz"
-        curl -fsSL "$URL" | tar xz mcp-publisher
+        ARCHIVE="${RUNNER_TEMP}/mcp-publisher.tar.gz"
+        curl -fsSL -o "$ARCHIVE" "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+        echo "${MCP_PUBLISHER_SHA256}  ${ARCHIVE}" | sha256sum -c -
+        tar xzf "$ARCHIVE" mcp-publisher
         ./mcp-publisher --version
 
     # Publishes the immutable per-release record (server.json pins the :<version> image tag,
