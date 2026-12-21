@@ -98,7 +98,13 @@ function settledLine(ctx) {
 export function stage7(ctx) {
   if (ctx.result.started !== false) {
     if (!sweepSeats(ctx, '-close')) return false
-    if (!projectSteps(ctx, 'post-run', changedFiles(ctx, `${ctx.plan.baseSha}..HEAD`), 'post-run')) return false
+    const changed = changedFiles(ctx, 'post-run', `${ctx.plan.baseSha}..HEAD`)
+    if (changed.error) {
+      // the run still closes; the steps the unread files would have selected are left to a person
+      const text = `post-run steps with appliesTo not run: ${changed.error}`
+      if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
+    }
+    if (!projectSteps(ctx, 'post-run', changed.files, 'post-run')) return false
   }
   const closed = closeRun(ctx)
   if (closed === PENDING) return false
