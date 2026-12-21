@@ -100,8 +100,8 @@ export function stage7(ctx) {
     if (!sweepSeats(ctx, '-close')) return false
     const changed = changedFiles(ctx, 'post-run', `${ctx.plan.baseSha}..HEAD`)
     if (changed.error) {
-      // the run still closes; the steps the unread files would have selected are left to a person
-      const text = `post-run steps with appliesTo not run: ${changed.error}`
+      // the run still closes, and steps matching the files that were read still run; a person checks the rest
+      const text = `post-run: ${changed.error}, check its appliesTo steps`
       if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
     }
     if (!projectSteps(ctx, 'post-run', changed.files, 'post-run')) return false

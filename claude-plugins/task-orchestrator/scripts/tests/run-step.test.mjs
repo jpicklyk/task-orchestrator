@@ -3828,7 +3828,12 @@ test('a23dfba7: a merge the clone has not fetched is fetched once, and its appli
     delete b.args.repoRoot
     b.args.items.forEach((it, i) => { it.worktree = i === 0 ? join(clone, 'removed') : clone })
   }
-  for (const place of [inRoot, inWorktrees]) {
+  // the repository root is gone (a removed linked worktree): the item worktrees still answer
+  const goneRoot = (b, clone) => {
+    b.args.repoRoot = join(clone, 'removed')
+    b.args.items.forEach((it) => { it.worktree = clone })
+  }
+  for (const place of [inRoot, inWorktrees, goneRoot]) {
     const { clone, sha } = staleClone()
     const ex = realGitRun(DOCS_LIVE, (b) => place(b, clone))
     shipFlow(ex, SHIP)
@@ -3872,5 +3877,5 @@ test('a23dfba7: an accept diff that cannot be read does not arm the merge', () =
 test('a23dfba7: a post-run diff that cannot be read is named in the closed report', () => {
   const steps = [{ step: 'notes', when: 'post-run', appliesTo: ['docs/**'] }]
   const ex = realGitRun(steps, (b) => { b.args.baseSha = NO_SUCH_SHA })
-  assert.ok(ex.reports.some((r) => r.event === 'closed' && r.text.includes('post-run steps with appliesTo not run: git cannot diff eeeeeeeeeeee..HEAD')), ex.reports.map((r) => r.text).join('\n'))
+  assert.ok(ex.reports.some((r) => r.event === 'closed' && r.text.includes('post-run: git cannot diff eeeeeeeeeeee..HEAD, check its appliesTo steps')), ex.reports.map((r) => r.text).join('\n'))
 })

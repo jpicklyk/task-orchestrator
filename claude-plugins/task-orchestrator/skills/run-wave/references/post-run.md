@@ -626,7 +626,7 @@ process requires:
 Once the review hand-off (Step 5) has returned (`meta.review.mode` `handoff`) or been dispatched (otherwise), any review seats of this run have
 been swept (Step 0b again), and any immediate human checkpoints (Step 6) are surfaced, run the declared
 post-run steps, then close the run. Write `git diff --name-only <args.baseSha>..HEAD` of each worktree to
-`<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line), run
+`<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line; fix a diff that fails first, since it is not an empty list), run
 `node "<helper>" post-run-steps --plan <plan.json> --when post-run --files-from <that file>`; each returned step
 is run as `methods/project-step.md` describes ("Per step, in order"). Then close the run: `node "<helper>" run-ops --plan <plan> --phase close --result <result.json>` renders
 `{op: "close", runId, reason}` — `completed` when the result says `started: true`, `failed` when it

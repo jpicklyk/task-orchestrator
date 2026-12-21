@@ -104,10 +104,9 @@ export function changedFiles(ctx, when, range, items = ctx.plan.items) {
  */
 function mergedFiles(ctx, sha, tag) {
   if (!hasAppliesTo(ctx, 'post-merge')) return { files: [], error: null }
-  // read at the repository root when known: a step may have removed the item worktrees before this event is sent again.
-  // Every checkout answers the same for a merged commit, so one that can is enough.
-  const root = ctx.doc.args.repoRoot
-  const dirs = root ? [root] : [...new Set(ctx.plan.items.map((it) => it.worktree))]
+  // the repository root first: a step may have removed the item worktrees before this event is sent again. Every
+  // checkout answers the same for a merged commit, so one that can is enough.
+  const dirs = [...new Set([ctx.doc.args.repoRoot, ...ctx.plan.items.map((it) => it.worktree)].filter(Boolean))]
   const reads = dirs.map((dir) => diffIn(ctx, dir, `${sha}^1..${sha}`))
   const good = reads.find((r) => !r.error)
   if (good) return good
