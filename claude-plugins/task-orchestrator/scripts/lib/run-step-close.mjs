@@ -179,6 +179,24 @@ export function closedEvent(results, plan) {
   return e.event === 'merged' && typeof e.sha === 'string' && /^[0-9a-f]{7,64}$/.test(e.sha) ? e : null
 }
 
+/** Every child of `parentId`, over all pages. -> {children, error}, or PENDING while a page is unanswered. */
+function childrenOf(ctx, prefix, turn, parentId) {
+  const children = []
+  let cursor
+  let page = 0
+  do {
+    page += 1
+    const args = { select: 'list', parentId, ...(cursor ? { cursor } : {}) }
+    const ans = ctx.call(`${prefix}/children-t${turn}${page > 1 ? `-p${page}` : ''}`, { tool: 'items_read', args })
+    if (ans === PENDING) return PENDING
+    const error = callError(ans)
+    if (error) return { children, error }
+    children.push(...(dataOf(ans).items || []))
+    cursor = (dataOf(ans).page || {}).next
+  } while (cursor)
+  return { children, error: null }
+}
+
 /**
  * Step 7b: one feature reviewer over a parent with a review phase and every child terminal. The parent and its
  * children are read again on each entry (`turn`): a later merge can be the one that finishes the last child.
@@ -188,10 +206,14 @@ function featureClosure(ctx, turn) {
   if (typeof parentId !== 'string' || !parentId) return true
   const p = parentId.replace(/-/g, '').slice(0, 8)
   const context = ctx.call(`feature-${p}/context-t${turn}`, { tool: 'items_read', args: { select: 'context', itemId: parentId } })
-  const kids = ctx.call(`feature-${p}/children-t${turn}`, { tool: 'items_read', args: { select: 'list', parentId } })
+  const kids = childrenOf(ctx, `feature-${p}`, turn, parentId)
   if (context === PENDING || kids === PENDING) return false
   const cx = dataOf(context)
-  const children = dataOf(kids).items || []
+  if (kids.error) {
+    ctx.report(`feature-${p}/report-children-t${turn}`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `read the children of the feature ${p} (${kids.error.code || 'failed'}), then retry the feature review` }))
+    return true
+  }
+  const { children } = kids
   const schemaHasReview = (cx.schema || []).some((n) => n && n.role === 'review')
   // Every parent with a review phase is reviewed, one child or many (record 0025): the server keeps it in review.
   const allTerminal = children.length >= 1 && children.every((c) => c && c.role === 'terminal')
