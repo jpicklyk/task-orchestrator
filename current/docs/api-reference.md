@@ -1342,8 +1342,9 @@ claim by `itemId` claims a parent as before. The best eligible
 match (no active claim, no blocking ancestor claim by another actor, no unmet dependency) is claimed and `selected: true` is
 reported. A selector that finds nothing claimable is `ok` with `{claimed: false}` plus, when matching items exist but none can be
 claimed, `reason` (`claim_held` or `dependency_unmet`), `retryAfterMs` 30000 and `excluded: {claimed, ancestorClaimed,
-dependencyBlocked, outOfScope}`; nothing matched at all has no `reason`. Under a root- or tag-scoped token, candidates outside the
-scope are skipped and counted in `excluded.outOfScope`; a selector never answers `forbidden`. Each candidate's ancestors are
+dependencyBlocked, outOfScope}`; nothing matched at all has no `reason`. Under a root- or tag-scoped token only
+items in the scope are matched and explained, `reason` and the other counts included; eligible items outside it are only counted, in
+`excluded.outOfScope`; a selector never answers `forbidden`. Each candidate's ancestors are
 re-read inside the claim unit: one held by another principal skips it (counted in `excluded.ancestorClaimed`) and the next
 candidate is tried; an ancestor the caller holds never shields.
 

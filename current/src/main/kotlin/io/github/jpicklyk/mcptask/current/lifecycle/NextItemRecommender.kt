@@ -6,6 +6,7 @@ import io.github.jpicklyk.mcptask.current.model.item.NextItemOrder
 import io.github.jpicklyk.mcptask.current.model.item.Priority
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import java.time.Instant
 import java.util.UUID
 
@@ -94,11 +95,13 @@ class NextItemRecommender(
     /**
      * Returns the top [limit] eligible work items that match [criteria]: no active claim, no ancestor claim by a
      * disqualifying agent, no unsatisfied blocking dependency, ranked by [Criteria.orderBy] (the default: priority, rank, complexity, `createdAt`; ties by id).
+     * Only items visible under [scope] take a place in the [limit].
      */
     suspend fun recommend(
         criteria: Criteria,
-        limit: Int
-    ): List<WorkItem> = recommendCounted(criteria, limit).items
+        limit: Int,
+        scope: AccessScope = AccessScope.unrestricted()
+    ): List<WorkItem> = recommendCounted(criteria, limit, scope).items
 
     /** The recommended items plus the exact number of eligible items for the criteria. */
     data class Counted(
@@ -113,9 +116,10 @@ class NextItemRecommender(
      */
     suspend fun recommendCounted(
         criteria: Criteria,
-        limit: Int
+        limit: Int,
+        scope: AccessScope = AccessScope.unrestricted()
     ): Counted {
-        val slice = workItemRepo.findEligible(criteria.toEligibilityQuery(), limit = limit, offset = 0)
+        val slice = workItemRepo.findEligible(criteria.toEligibilityQuery(), limit = limit, offset = 0, scope = scope)
         return Counted(slice.items, slice.total)
     }
 
@@ -126,7 +130,8 @@ class NextItemRecommender(
      * now" (transient — worth retrying).
      *
      * Call this ONLY after [recommend] has already returned an empty list for the same
-     * [criteria] — it re-queries rather than reusing [recommend]'s result.
+     * [criteria] and [scope] — it re-queries rather than reusing [recommend]'s result. Only items visible under
+     * [scope] are counted.
      *
      * Counts, over items matching [criteria]'s selector filters, all exact and from one statement
      * ([WorkItemRepository.explainIneligible]):
@@ -139,8 +144,11 @@ class NextItemRecommender(
      * `matched == 0` iff the caller should report `queue_empty`; otherwise the three counts here
      * are the transient `none_eligible` outcome's `excluded` breakdown, and they sum to `matched`.
      */
-    suspend fun explainEmpty(criteria: Criteria): ExclusionCounts {
-        val breakdown = workItemRepo.explainIneligible(criteria.toEligibilityQuery())
+    suspend fun explainEmpty(
+        criteria: Criteria,
+        scope: AccessScope = AccessScope.unrestricted()
+    ): ExclusionCounts {
+        val breakdown = workItemRepo.explainIneligible(criteria.toEligibilityQuery(), scope)
         if (breakdown.matched == 0) {
             return ExclusionCounts(claimed = 0, ancestorClaimed = 0, dependencyBlocked = 0)
         }
