@@ -76,17 +76,44 @@ export function shipRecordBody({ sha, runId, steps }) {
 // Declared steps
 // ---------------------------------------------------------------------------------------
 
-/** The files `range` changes, over the worktrees of `items`. */
-export function changedFiles(ctx, range, items = ctx.plan.items) {
-  const files = []
-  for (const wt of new Set(items.map((it) => it.worktree))) {
-    const r = ctx.io.git(wt, ['diff', '--name-only', range])
-    for (const l of String((r && r.stdout) || '').split('\n')) {
-      const f = l.replace(/\r$/, '').trim()
-      if (f && !files.includes(f)) files.push(f)
-    }
-  }
-  return files
+const hasAppliesTo = (ctx, when) => ((ctx.doc.meta && ctx.doc.meta.postRun) || [])
+  .some((e) => e && e.when === when && Array.isArray(e.appliesTo) && e.appliesTo.length > 0)
+
+/** The files `range` changes in one checkout. -> {files, error}: a diff git refused is an error, never an empty list. */
+function diffIn(ctx, dir, range) {
+  const r = ctx.io.git(dir, ['diff', '--name-only', range])
+  // short shas: a report clips each of its lines
+  if (!r || r.status !== 0) return { files: [], error: `git cannot diff ${range.replace(/[0-9a-f]{40}/g, (sha) => sha.slice(0, 12))}` }
+  return { files: String(r.stdout || '').split('\n').map((l) => l.replace(/\r$/, '').trim()).filter(Boolean), error: null }
+}
+
+/**
+ * The files `range` changes over the worktrees of `items`, for selecting the steps of `when`. -> {files, error}. With
+ * no `appliesTo` among those steps the files decide nothing, so git is not asked.
+ */
+export function changedFiles(ctx, when, range, items = ctx.plan.items) {
+  if (!hasAppliesTo(ctx, when)) return { files: [], error: null }
+  const reads = [...new Set(items.map((it) => it.worktree))].map((dir) => diffIn(ctx, dir, range))
+  const failed = reads.find((r) => r.error)
+  return { files: [...new Set(reads.flatMap((r) => r.files))], error: failed ? failed.error : null }
+}
+
+/**
+ * The files the merge changed. A merge made on the host is not in the clone until something fetches it, so a failed
+ * diff is read again after one fetch per `merged` event. -> {files, error}, or PENDING.
+ */
+function mergedFiles(ctx, sha, tag) {
+  if (!hasAppliesTo(ctx, 'post-merge')) return { files: [], error: null }
+  // the repository root first: a step may have removed the item worktrees before this event is sent again. Every
+  // checkout answers the same for a merged commit, so one that can is enough.
+  const dirs = [...new Set([ctx.doc.args.repoRoot, ...ctx.plan.items.map((it) => it.worktree)].filter(Boolean))]
+  const reads = dirs.map((dir) => diffIn(ctx, dir, `${sha}^1..${sha}`))
+  const good = reads.find((r) => !r.error)
+  if (good) return good
+  const path = ctx.file(`${tag}/fetch`)
+  const dir = dirs.find((d) => (ctx.io.git(d, ['rev-parse', '--git-dir']) || {}).status === 0)
+  if (!dir || ctx.read(path) !== undefined) return reads[0]
+  return ctx.emit({ kind: 'git', argv: ['-C', dir, 'fetch', 'origin'], saveAs: path })
 }
 
 /** The rule a step names, fetched for its judgement. -> the saved answer's path, null with no rule, or PENDING. */
@@ -181,7 +208,9 @@ function verifyStep(ctx, step, worktrees, pre) {
 function acceptSteps(ctx, pass, ready) {
   const ship = ctx.pr.ship
   const tag = `ship${pass}`
-  const { steps } = selectPostRunSteps(ctx.doc, 'accept', changedFiles(ctx, `${ctx.plan.baseSha}..HEAD`, ready))
+  const changed = changedFiles(ctx, 'accept', `${ctx.plan.baseSha}..HEAD`, ready)
+  if (changed.error) return `accept steps: ${changed.error}`
+  const { steps } = selectPostRunSteps(ctx.doc, 'accept', changed.files)
   if (steps.length === 0) return null
   const served = ctx.call(`${tag}/commit-rule`, { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: 'protocol.commit' }] })
   if (served === PENDING) return PENDING
@@ -461,10 +490,13 @@ export function shipAfterMerge(ctx, event) {
   const tag = `merged-t${event.turn}`
   const set = shipSet(ctx, event, tag)
   if (set === PENDING) return waiting
-  // read at the repository root when known: a step may have removed the item worktrees before this event is sent again
-  const root = ctx.doc.args.repoRoot
-  const files = changedFiles(ctx, `${event.sha}^1..${event.sha}`, root ? [{ worktree: root }] : ctx.plan.items)
-  const { steps } = selectPostRunSteps(ctx.doc, 'post-merge', files)
+  const changed = mergedFiles(ctx, event.sha, tag)
+  if (changed === PENDING) return waiting
+  if (changed.error) {
+    tell(ctx, `${tag}/report-held`, `${changed.error}: fetch the merge, then send merged again; held ${set.map((e) => e.item.short).join(',') || 'none'}`)
+    return { settled: true, held: true }
+  }
+  const { steps } = selectPostRunSteps(ctx.doc, 'post-merge', changed.files)
   const finished = steps.length > 0 ? finishedItems(ctx, event, tag, set) : []
   if (finished === PENDING) return waiting
   const ran = []

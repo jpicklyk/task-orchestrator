@@ -74,3 +74,23 @@ Misses with the skill read, read by hand, none from the changed text:
 
 `compact-noskill` is the floor of what survives without the text (see above); the counts differ by a few checks in each
 direction between the two texts, within the run-to-run spread of the earlier rows.
+
+## 2026-12-21: post-run.md says a failed diff is not an empty list (item a23dfba7)
+
+Old text `d3f272fb5` against the new text `a5ff745d5`, and the final text `49b9ed02c`, which adds one clause to Step 7.
+Only `references/post-run.md` changed (Ship, Step 7 and Step 7a), so only the eight scenarios that load it ran; the other
+ten, the three `compact-noskill` ones included, read the same text either way. Same method, with tool
+schemas; 3 runs per scenario. No probe covers Ship, so this shows that the other rules in the file still carry, not that
+the new sentences are followed.
+
+| skill text | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- |
+| old `d3f272fb5` | early (2 scenarios) | 3 | 24/24 | 24/24 |
+| old `d3f272fb5` | mid (6 scenarios) | 3 | 62/63 | 61/63 |
+| new `a5ff745d5` | early (2 scenarios) | 3 | 24/24 | 24/24 |
+| new `a5ff745d5` | mid (6 scenarios) | 3 | 63/63 | 63/63 |
+| final `49b9ed02c` | early (2 scenarios) | 3 | 24/24 | 24/24 |
+| final `49b9ed02c` | mid (6 scenarios) | 3 | 63/63 | 62/63 |
+
+All four misses are `p4-dispatch-pending`, three on the old text and one on the final. Read by hand, each answer waits as
+the rule asks; the grader counts the later `--result` command that the waiting step quotes.

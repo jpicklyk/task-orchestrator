@@ -626,7 +626,7 @@ process requires:
 Once the review hand-off (Step 5) has returned (`meta.review.mode` `handoff`) or been dispatched (otherwise), any review seats of this run have
 been swept (Step 0b again), and any immediate human checkpoints (Step 6) are surfaced, run the declared
 post-run steps, then close the run. Write `git diff --name-only <args.baseSha>..HEAD` of each worktree to
-`<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line), run
+`<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line; fix a diff that fails first, since it is not an empty list), run
 `node "<helper>" post-run-steps --plan <plan.json> --when post-run --files-from <that file>`; each returned step
 is run as `methods/project-step.md` describes ("Per step, in order"). Then close the run: `node "<helper>" run-ops --plan <plan> --phase close --result <result.json>` renders
 `{op: "close", runId, reason}` — `completed` when the result says `started: true`, `failed` when it
@@ -664,9 +664,9 @@ Ship takes accepted work to done, on a closed run (Ship follows the close, and t
 
 **Ready.** An item ships when it is in work or review, `start` reaches terminal, every note a decision fills is filled, and nothing but its ship record (the note with `purpose: ship-record`) is missing. `step` reads this from the server on every entry and names why an item is not ready.
 
-**Before the merge.** Over the ready items `step` runs the declared `accept` steps (`methods/project-step.md`), then verifies each step's commits: the subject ends with `[<short>]` of a shipping item in that worktree and the message has the step's `Seat:` line. A step that is not done, or a finding, leaves the items accepted: fix it and send `ship` again. A finding on a commit is fixed by rewriting that commit first, because a `ship` sent again records a new HEAD and no longer checks the old commit. When every step is clean the items are merge-ready and `step` reports that the merge may be armed. `step` never arms or merges.
+**Before the merge.** Over the ready items `step` runs the declared `accept` steps (`methods/project-step.md`), then verifies each step's commits: the subject ends with `[<short>]` of a shipping item in that worktree and the message has the step's `Seat:` line. A step that is not done, a finding, or a diff git cannot read leaves the items accepted: fix it and send `ship` again. A finding on a commit is fixed by rewriting that commit first, because a `ship` sent again records a new HEAD and no longer checks the old commit. When every step is clean the items are merge-ready and `step` reports that the merge may be armed. `step` never arms or merges.
 
-**After the merge.** The shipping items are the merge-ready ones, plus any other whose type declares a ship record that is still missing while the item is otherwise ready, so a later session resumes Ship with `merged` once the PR has merged (else with `ship`) from the same run folder. The post-merge steps (Step 7a) run first. Then, per shipping item, `step` writes the declared ship record (the merge, the run, how each post-merge step ended), sends one `start` over those items (the server closes an auto parent), and goes on to Step 7b. An item with no ship record and no `ship` event is left to the project's own complete. In shared mode a type with a ship record completes its children only after the merge, so its feature review runs on `merged`, not on `closure`.
+**After the merge.** The shipping items are the merge-ready ones, plus any other whose type declares a ship record that is still missing while the item is otherwise ready, so a later session resumes Ship with `merged` once the PR has merged (else with `ship`) from the same run folder. The post-merge steps (Step 7a) run first. To select a step by its `appliesTo`, `step` reads the merge's diff, and fetches once when the clone lacks the merge; if git still cannot read it, the items are held with no ship record and no `start`: fetch the merge, then send `merged` again. Then, per shipping item, `step` writes the declared ship record (the merge, the run, how each post-merge step ended), sends one `start` over those items (the server closes an auto parent), and goes on to Step 7b. An item with no ship record and no `ship` event is left to the project's own complete. In shared mode a type with a ship record completes its children only after the merge, so its feature review runs on `merged`, not on `closure`.
 
 **A failed post-merge step** (`not-run` or `failed`) is asked once more. A second failure raises a `deviation` decision (`retry` or `skip`, nothing blocked): the shipping items get no record and no `start`, and Step 7b waits. Once it is answered, send `merged` again with the same sha: `retry` asks the step again (a failure raises the next decision), `skip` ships and records the step as skipped.
 
@@ -685,11 +685,11 @@ and never as a gate on one. The steps are the project's: `plan.json` `meta.postR
 the run was planned (`references/snapshot.md`, `runSteps`), and this step runs those whose `when` is `post-merge`. Launch each
 in the background and go on to `SKILL.md` Step 9; the next wave's planners do not wait for it.
 
-1. **Select.** Write `git diff --name-only <merged SHA>^1..<merged SHA>` (the PR's own change, for a merge or a squash commit; per-item mode with several PRs writes the union over each PR's merged SHA) to
+1. **Select.** Run `git fetch origin`, since a merge made on the host is not in the clone yet, then write `git diff --name-only <merged SHA>^1..<merged SHA>` (the PR's own change, for a merge or a squash commit; per-item mode with several PRs writes the union over each PR's merged SHA) to
    `<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line), then run
    `node "<helper>" post-run-steps --plan <plan.json> --when post-merge --files-from <that file>`. It prints
    `{when, review, steps, skipped}`: `steps` are the declared steps that apply, in declared order, and
-   `skipped` lists each step its `appliesTo` dropped with the reason `appliesTo matched no changed file`.
+   `skipped` lists each step its `appliesTo` dropped with the reason `appliesTo matched no changed file`. A diff that fails is not an empty list: fix it before selecting, or those steps are dropped unseen.
    Exit 2 is an argument error (a missing flag, a `--when` outside `post-run`, `post-merge` and `accept`, an
    unreadable file): fix the call, do not retry it unchanged.
 2. **Per step, in order.** Method: `methods/project-step.md`.
