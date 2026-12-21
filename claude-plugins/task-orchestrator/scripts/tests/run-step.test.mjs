@@ -20,7 +20,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadWaveCore } from '../lib/wave-core.mjs'
@@ -3788,4 +3788,89 @@ test('T12 (M02): the planning loop of an unfinished Method B run hands off to th
   assert.equal(res.code, 0, res.stderr + res.stdout)
   assert.ok(ex.doneAction, 'the run ends in done')
   checkTurns(ex)
+})
+
+// =============================================================================================
+// Item a23dfba7: a diff git could not read is an error, never "no file changed", for every declared step with appliesTo.
+// =============================================================================================
+
+const DOCS_LIVE = [{ step: 'live', when: 'post-merge', appliesTo: ['docs/**'] }]
+const NO_SUCH_SHA = 'e'.repeat(40)
+const fetches = (flat) => flat.filter((a) => a.kind === 'git' && a.argv.includes('fetch'))
+
+// A clone whose origin merged a docs change after the clone was made. -> {clone, sha}
+function staleClone() {
+  const origin = tmpDir('origin-')
+  gitIn(origin, ['init', '-q'])
+  gitIn(origin, ['commit', '--allow-empty', '-q', '-m', 'base'])
+  const clone = join(tmpDir('clone-'), 'c')
+  gitIn(origin, ['clone', '-q', origin, clone])
+  mkdirSync(join(origin, 'docs'))
+  writeFileSync(join(origin, 'docs', 'a.md'), 'a\n')
+  gitIn(origin, ['add', '-A'])
+  return { clone, sha: gitIn(origin, ['commit', '-q', '-m', 'merged on the host']) }
+}
+
+// A closed run whose git actions really run.
+function realGitRun(steps, mutate) {
+  const ex = shipRun(steps, {}, { mutatePlan: (b) => { b.meta.postRun = steps; mutate(b) } })
+  ex.answerGit = (a) => {
+    const r = spawnSync('git', a.argv, { encoding: 'utf8' })
+    return { status: r.status, stdout: r.stdout, stderr: r.stderr }
+  }
+  return ex
+}
+
+test('a23dfba7: a merge the clone has not fetched is fetched once, and its appliesTo step runs before the items ship', () => {
+  const inRoot = (b, clone) => { b.args.repoRoot = clone }
+  // no repository root: the first worktree is gone, the second one can answer
+  const inWorktrees = (b, clone) => {
+    delete b.args.repoRoot
+    b.args.items.forEach((it, i) => { it.worktree = i === 0 ? join(clone, 'removed') : clone })
+  }
+  for (const place of [inRoot, inWorktrees]) {
+    const { clone, sha } = staleClone()
+    const ex = realGitRun(DOCS_LIVE, (b) => place(b, clone))
+    shipFlow(ex, SHIP)
+    const flat = shipFlow(ex, { ...MERGED, sha })
+    assert.deepEqual(fetches(flat).map((a) => [a.argv[0], resolve(a.argv[1]).toLowerCase(), ...a.argv.slice(2)]), [['-C', resolve(clone).toLowerCase(), 'fetch', 'origin']], place.name)
+    assert.equal(stepDecides(flat).length, 1, place.name)
+    assert.equal(advances(flat).length, 1, place.name)
+  }
+})
+
+test('a23dfba7: a merge no fetch can find holds the items, and merged sent again fetches again', () => {
+  const { clone } = staleClone()
+  const ex = realGitRun(DOCS_LIVE, (b) => { b.args.repoRoot = clone })
+  shipFlow(ex, SHIP)
+  for (let turn = 0; turn < 2; turn += 1) {
+    const flat = shipFlow(ex, { ...MERGED, sha: NO_SUCH_SHA })
+    assert.equal(fetches(flat).length, 1, 'entry ' + turn)
+    assert.equal(stepDecides(flat).length + upserts(flat).length + advances(flat).length, 0, 'nothing runs or ships')
+    assert.ok(reportsOf(flat).some((t) => t.includes('git cannot diff eeeeeeeeeeee^1..eeeeeeeeeeee: fetch the merge, then send merged again; held ' + SHIP_A)), reportsOf(flat).join('\n'))
+  }
+})
+
+test('a23dfba7: with no appliesTo on a post-merge step nothing is fetched and an unknown merge still ships', () => {
+  const { clone } = staleClone()
+  const ex = realGitRun([...LIVE, { step: 'fold', when: 'accept', appliesTo: ['docs/**'] }], (b) => { b.args.repoRoot = clone })
+  shipFlow(ex, SHIP)
+  const flat = shipFlow(ex, { ...MERGED, sha: NO_SUCH_SHA })
+  assert.equal(fetches(flat).length, 0)
+  assert.equal(stepDecides(flat).length, 1)
+  assert.equal(advances(flat).length, 1)
+})
+
+test('a23dfba7: an accept diff that cannot be read does not arm the merge', () => {
+  const steps = [{ step: 'fold', when: 'accept', appliesTo: ['docs/**'] }]
+  const ex = realGitRun(steps, (b) => { b.args.baseSha = NO_SUCH_SHA })
+  const flat = shipFlow(ex, SHIP)
+  assert.equal(armed(flat), false)
+  assert.ok(reportsOf(flat).some((t) => t.includes('accept steps: git cannot diff eeeeeeeeeeee..HEAD')), reportsOf(flat).join('\n'))
+})
+
+test('a23dfba7: a post-run diff that cannot be read is named in the closed report', () => {
+  const steps = [{ step: 'notes', when: 'post-run', appliesTo: ['docs/**'] }]
+  const ex = realGitRun(steps, (b) => { b.args.baseSha = NO_SUCH_SHA })
+  assert.ok(ex.reports.some((r) => r.event === 'closed' && r.text.includes('post-run steps with appliesTo not run: git cannot diff eeeeeeeeeeee..HEAD')), ex.reports.map((r) => r.text).join('\n'))
 })
