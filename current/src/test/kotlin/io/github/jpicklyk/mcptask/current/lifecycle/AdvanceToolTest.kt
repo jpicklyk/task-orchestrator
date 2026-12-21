@@ -76,6 +76,11 @@ class AdvanceToolTest {
 
     // ------------------------------------------------------------------ fixtures
 
+    private companion object {
+        /** One more than the candidates a selector claim reads. */
+        const val HIDDEN = 51
+    }
+
     private fun uid(n: Int): UUID = UUID.fromString("b%07d-0000-4000-8000-%012d".format(n, n))
 
     private suspend fun EventLogRig.addItem(
@@ -86,7 +91,8 @@ class AdvanceToolTest {
         type: String? = null,
         priority: Priority = Priority.MEDIUM,
         createdAt: Instant = PARITY_NOW,
-        claimedBy: String? = null
+        claimedBy: String? = null,
+        tags: String? = null
     ): WorkItem {
         val claimedAt = if (claimedBy != null) farFuture.minusSeconds(60) else null
         val item =
@@ -100,6 +106,7 @@ class AdvanceToolTest {
                 depth = (parent?.depth ?: -1) + 1,
                 rootId = parent?.let { it.rootId ?: it.id } ?: id,
                 createdAt = createdAt,
+                tags = tags,
                 claimedBy = claimedBy,
                 claimedAt = claimedAt,
                 claimExpiresAt = if (claimedBy != null) farFuture else null,
@@ -825,6 +832,63 @@ work_item_schemas:
             assertEquals("1", element.obj("excluded").str("outOfScope"))
             assertNull(twin.load(outScope).claimedBy)
         }
+    }
+
+    /** [HIDDEN] high-priority leaves under a root the scoped tokens cannot see: more than one selector page of candidates. */
+    private suspend fun EventLogRig.addHiddenItems() {
+        val out = addItem(uid(171), "Root out", role = Role.WORK)
+        repeat(HIDDEN) { addItem(uid(300 + it), "Hidden $it", parent = out, priority = Priority.HIGH) }
+    }
+
+    @Test
+    fun `S15 a scoped find-and-claim finds its item however many out-of-scope items rank ahead of it`() {
+        val rootIn = uid(172)
+        val inScope = uid(173)
+        val caps = setOf(ApiCapability.READ, ApiCapability.ADVANCE)
+        val tokens =
+            listOf(
+                ParityToken("adv-scoped-172", caps, rootIds = setOf(rootIn)),
+                ParityToken("adv-tagged-172", caps, tagsInclude = setOf("alpha"))
+            )
+        for (token in tokens) {
+            AdvanceTwin(
+                seed = {
+                    val a = addItem(rootIn, "Root in", role = Role.WORK)
+                    addItem(inScope, "In scope, low priority", parent = a, priority = Priority.LOW, tags = "alpha")
+                    addHiddenItems()
+                }
+            ).use { twin ->
+                val element = twin.call(token, ops(claimSelect("{}"))).element(0)
+
+                assertEquals(inScope.toString(), element.str("itemId"), "$token: $element")
+                assertEquals("true", element.str("selected"))
+            }
+        }
+    }
+
+    @Test
+    fun `S15 a scoped find-and-claim that claims nothing counts every out-of-scope match and explains only its own items`() {
+        val rootIn = uid(174)
+        val scoped = ParityToken("adv-scoped-174", setOf(ApiCapability.READ, ApiCapability.ADVANCE), rootIds = setOf(rootIn))
+
+        fun excluded(withHeldItem: Boolean): JsonObject =
+            AdvanceTwin(
+                seed = {
+                    val a = addItem(rootIn, "Root in", role = Role.WORK)
+                    if (withHeldItem) addItem(uid(175), "In scope, held", parent = a, claimedBy = "other-agent-77")
+                    addHiddenItems()
+                }
+            ).use { twin -> twin.call(scoped, ops(claimSelect("{}"))).element(0) }
+
+        val hiddenOnly = excluded(withHeldItem = false)
+        assertEquals("false", hiddenOnly.str("claimed"))
+        assertFalse("reason" in hiddenOnly, "nothing in scope matches: $hiddenOnly")
+        assertEquals("$HIDDEN", hiddenOnly.obj("excluded").str("outOfScope"))
+
+        val held = excluded(withHeldItem = true)
+        assertEquals("claim_held", held.str("reason"), "$held")
+        assertEquals("1", held.obj("excluded").str("claimed"))
+        assertEquals("$HIDDEN", held.obj("excluded").str("outOfScope"))
     }
 
     @Test
