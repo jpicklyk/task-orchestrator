@@ -154,9 +154,11 @@ private suspend fun WriteScope<LifecycleStoreProvider>.claimBySelector(
             }
         }
     val criteria = criteria(select, parentId).copy(requestingAgentId = holder.principalId, requestingAssignmentId = holder.assignmentId)
-    val candidates = env.nextItemRecommender.recommend(criteria, SELECT_CANDIDATES)
+    val eligible = env.nextItemRecommender.recommendCounted(criteria, SELECT_CANDIDATES, ctx.scope)
+    val candidates = eligible.items
 
-    // A selector names no item, so a scope never answers `forbidden` here: out-of-scope candidates are skipped.
+    // A selector names no item, so a scope never answers `forbidden` here. The read is scoped already; an item that
+    // left the scope since is skipped inside the claim unit.
     var outOfScope = 0
     var ancestorHeld = 0
     var chosen: WorkItem? = null
@@ -178,11 +180,15 @@ private suspend fun WriteScope<LifecycleStoreProvider>.claimBySelector(
 
     val base =
         if (candidates.isEmpty()) {
-            env.nextItemRecommender.explainEmpty(criteria)
+            env.nextItemRecommender.explainEmpty(criteria, ctx.scope)
         } else {
             NextItemRecommender.ExclusionCounts(claimed = 0, ancestorClaimed = 0, dependencyBlocked = 0)
         }
     val excluded = base.copy(ancestorClaimed = base.ancestorClaimed + ancestorHeld)
+    if (!ctx.scope.isUnrestricted) {
+        val everywhere = env.nextItemRecommender.recommendCounted(criteria, limit = 1).candidateCount
+        outOfScope += maxOf(0, everywhere - eligible.candidateCount)
+    }
     return Outcome.Ok(emptyElement(excluded, outOfScope, req.claimRef))
 }
 
