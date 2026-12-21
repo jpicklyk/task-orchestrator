@@ -187,6 +187,20 @@ async function read(io, tool, body) {
   return r;
 }
 
+// The head of origin's default branch: the one origin/HEAD names, else main, else master; '' when none resolves.
+function defaultBranchSha(io) {
+  const read = (args) => {
+    const r = io.git(args);
+    return r && r.status === 0 ? String(r.stdout || '').trim() : '';
+  };
+  const head = read(['symbolic-ref', '-q', 'refs/remotes/origin/HEAD']).replace('refs/remotes/', '');
+  for (const branch of [head, 'origin/main', 'origin/master']) {
+    const sha = branch && read(['rev-parse', branch]);
+    if (sha) return sha;
+  }
+  return '';
+}
+
 // Every page of a list-shaped read, following page.next until it is absent.
 async function pages(io, tool, body, itemsKey = 'items') {
   const out = [];
@@ -513,9 +527,8 @@ async function build(input, io) {
     const f = io.fetchOrigin();
     if (!f || f.status !== 0) warnings.push('git fetch origin failed');
   }
-  const origin = io.git(['rev-parse', 'origin/main']);
-  const originText = origin && origin.status === 0 ? String(origin.stdout || '').trim() : '';
-  if (originText === '') warnings.push('origin/main not resolvable');
+  const originText = defaultBranchSha(io);
+  if (originText === '') warnings.push('default branch of origin not found: run git remote set-head origin --auto');
   const wt = io.git(['worktree', 'list', '--porcelain']);
   if (!wt || wt.status !== 0) warnings.push('git worktree list failed');
   const worktrees = wt && wt.status === 0 ? parseWorktreePorcelain(wt.stdout) : {};
