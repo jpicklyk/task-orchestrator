@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -73,10 +72,6 @@ class SyncLostSseDeliveryTest {
     companion object {
         private const val TOKEN = "sync-lost-sse-test-token-xyz789"
 
-        /** S7b: one below the 4-slot connection queue, so warm-ups alone cannot overflow it. */
-        private const val MAX_WARM_UPS = 3
-        private val WARM_UP_WAIT = 3.seconds
-
         private val replayJson = Json { ignoreUnknownKeys = true }
 
         private fun decode(data: String?): ApiEvent = replayJson.decodeFromString(ApiEvent.serializer(), data.orEmpty())
@@ -104,6 +99,20 @@ class SyncLostSseDeliveryTest {
             val item = WorkItem(id = UUID.randomUUID(), parentId = null, title = "sync-lost-fixture", depth = 0, tags = tags)
             provider.workItemRepository().create(item)
             return item
+        }
+    }
+
+    /** Suspends every [findByIds], the read of the route's per-event tag filter, until [release] completes. */
+    private class ParkingRepository(
+        private val delegate: WorkItemRepository,
+    ) : WorkItemRepository by delegate {
+        val parked = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        override suspend fun findByIds(ids: Set<UUID>): List<WorkItem> {
+            parked.complete(Unit)
+            release.await()
+            return delegate.findByIds(ids)
         }
     }
 
@@ -258,39 +267,28 @@ class SyncLostSseDeliveryTest {
     @Test
     fun `S7b - a live queue-overflow sentinel also bypasses the types filter`(): Unit =
         testApplication {
-            val bus = ApiEventBus(bufferSize = 1000, connectionQueueSize = 4, source = db.repositoryProvider().eventStore())
-            application { wireEventsRoute(bus, tokenEntries(TOKEN), workItemRepository = null) }
+            val provider = db.repositoryProvider()
+            val bus = ApiEventBus(bufferSize = 1000, connectionQueueSize = 4, source = provider.eventStore())
+            val alpha = createItem(provider, tags = "alpha")
+            val repository = ParkingRepository(provider.workItemRepository())
+            application { wireEventsRoute(bus, tokenEntries(TOKEN, tagsInclude = setOf("alpha")), repository) }
             val sseClient = createClient { install(ClientSSE) }
 
             val collected = mutableListOf<ApiEvent>()
             withTimeout(30.seconds) {
                 coroutineScope {
-                    val warmUpDelivered = CompletableDeferred<Unit>()
                     launch {
-                        // Handshake: ApiEventBus.connect registers the subscriber and sets its tail cursor under one lock,
-                        // so a row committed once subscriberCount() > 0 is delivered. One warm-up the client RECEIVES
-                        // proves delivery is live; only then commit the burst. At most 3 warm-ups (one below the 4-slot
-                        // queue), so the warm-ups alone can never overflow the queue and fake the sentinel.
+                        // Park the connection's one consumer inside its tag lookup for this event, so nothing drains the
+                        // queue while the burst is committed: five rows into four free slots overflow exactly once.
                         bus.awaitSubscribers()
-                        var emitted = 0
-                        while (emitted < MAX_WARM_UPS && !warmUpDelivered.isCompleted) {
-                            bus.emit(ApiEventType.ITEM_CREATED, itemId = UUID.randomUUID())
-                            emitted++
-                            withTimeoutOrNull(WARM_UP_WAIT) { warmUpDelivered.await() }
-                        }
-                        if (!warmUpDelivered.isCompleted) {
-                            throw AssertionError(
-                                "S7b: no warm-up event was delivered after $emitted emits in ${WARM_UP_WAIT * emitted}. Got: $collected"
-                            )
-                        }
-                        // Deterministic overflow: commit all ten rows under ONE commit signal. The bus fans a signal
-                        // out without suspending, so the 4-slot queue overflows however fast the client drains it.
-                        val item = UUID.randomUUID()
+                        bus.emit(ApiEventType.ITEM_CREATED, itemId = alpha.id)
+                        repository.parked.await()
                         val rows =
                             EventRecorder(bus.source!!).record(
-                                List(10) { DomainEvent.NoteUpserted(UUID.randomUUID(), item, item, "k", "queue", 1) },
+                                List(5) { DomainEvent.NoteUpserted(UUID.randomUUID(), alpha.id, alpha.id, "k", "queue", 1) },
                             )
                         bus.committed(rows)
+                        repository.release.complete(Unit)
                     }
                     sseClient.sse(
                         urlString = "/events?types=${ApiEventType.ITEM_CREATED}",
@@ -301,7 +299,6 @@ class SyncLostSseDeliveryTest {
                             .takeWhile { sse ->
                                 val ev = decode(sse.data)
                                 collected.add(ev)
-                                if (ev.event == ApiEventType.ITEM_CREATED) warmUpDelivered.complete(Unit)
                                 ev.event != ApiEventType.SYNC_LOST
                             }.collect {}
                     }
