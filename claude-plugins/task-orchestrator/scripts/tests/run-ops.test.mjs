@@ -12,7 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -190,6 +190,29 @@ test('S2: bind-run sets args.serverRunId, drops planDocSlug, changes nothing els
   assert.deepEqual(bound.meta, doc.meta)
   const v = runCli(['validate'], { input: bound })
   assert.equal(v.status, 0, v.stdout + v.stderr)
+})
+
+test('04edbc01: validate refuses a --snapshot it cannot read or parse, instead of checking the plan without it', () => {
+  const { dir, planPath } = planDoc()
+  const cases = [['--snapshot', join(dir, 'absent.json')], ['--snapshot', writeJson(dir, 'broken.json', '{')], ['--snapshot']]
+  for (const args of cases) {
+    const v = runCli(['validate', '--in', planPath, ...args])
+    assert.equal(v.status, 2, v.stdout + v.stderr)
+    assert.equal(JSON.parse(v.stderr).error, 'snapshot unreadable')
+  }
+})
+
+test('04edbc01: validate fails when the arguments schema is missing, instead of skipping the check', () => {
+  const { dir, planPath } = planDoc()
+  const copy = join(dir, 'plugin')
+  try {
+    cpSync(PLUGIN_ROOT, copy, { recursive: true, filter: (p) => !/[\\/](evals|tests)$/.test(p) })
+    const v = spawnSync(process.execPath, [join(copy, 'scripts', 'run-planner.mjs'), 'validate', '--in', planPath], { encoding: 'utf8' })
+    assert.equal(v.status, 1, v.stdout + v.stderr)
+    assert.equal(JSON.parse(v.stderr).error, 'args schema unreadable')
+  } finally {
+    rmSync(copy, { recursive: true, force: true })
+  }
 })
 
 test('S2 (probe): bind-run rejects a non-UUID --server-run with exit 2 - 8-hex prefix, braces, extra char, empty', () => {

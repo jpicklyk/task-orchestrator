@@ -140,6 +140,8 @@ function fakeIo(w, opts = {}) {
     wellKnown: async () => w.wellKnown,
     git: (args) => {
       if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') return { status: 0, stdout: '/repo\n' };
+      if (args[0] === 'symbolic-ref' && w.originHead) return { status: 0, stdout: `${w.originHead}\n` };
+      if (args[0] === 'rev-parse' && w.refs) return w.refs[args[1]] ? { status: 0, stdout: `${w.refs[args[1]]}\n` } : { status: 128, stdout: `${args[1]}\n` };
       if (args[0] === 'rev-parse' && args[1] === 'origin/main') return w.origin ? { status: 0, stdout: `${w.origin}\n` } : { status: 128, stdout: 'origin/main\n' };
       if (args[0] === 'worktree') return { status: 0, stdout: 'worktree /repo\nHEAD abc1234\nbranch refs/heads/main\n\nworktree /repo/.claude/worktrees/x\nHEAD def5678\ndetached\n' };
       return { status: 1, stdout: '' };
@@ -468,13 +470,29 @@ test('S11: parseWorktreePorcelain maps branch, head and detached to a null branc
   assert.deepEqual(parseWorktreePorcelain(''), {});
 });
 
+const NO_DEFAULT = 'default branch of origin not found: run git remote set-head origin --auto';
+
+test('f9ce877e: the base is the branch origin/HEAD names, else main, else master', async () => {
+  const cases = [
+    [{ originHead: 'refs/remotes/origin/trunk', refs: { 'origin/trunk': 'aaa1111', 'origin/main': 'bbb2222' } }, 'aaa1111'],
+    [{ originHead: 'refs/remotes/origin/gone', refs: { 'origin/main': 'bbb2222', 'origin/master': 'ccc3333' } }, 'bbb2222'],
+    [{ refs: { 'origin/master': 'ccc3333' } }, 'ccc3333'],
+    [{ refs: { 'origin/trunk': 'aaa1111' } }, null],
+  ];
+  for (const [world, base] of cases) {
+    const r = await run(parentWorld(world), { ancestor: P });
+    assert.equal(r.snapshot.git.originMain, base, JSON.stringify(world));
+    assert.deepEqual(r.summary.warnings, base ? [] : [NO_DEFAULT]);
+  }
+});
+
 test('S11: git facts: repoRoot, originMain, worktrees; warnings for a failed fetch and a missing origin/main', async () => {
   const w = parentWorld({ origin: null });
   const r = await run(w, { ancestor: P, noFetch: false }, { fetchStatus: 1 });
   assert.equal(r.snapshot.git.repoRoot, '/repo');
   assert.equal(r.snapshot.git.originMain, null);
   assert.deepEqual(r.snapshot.git.worktrees['/repo/.claude/worktrees/x'], { branch: null, head: 'def5678' });
-  assert.deepEqual(r.summary.warnings, ['git fetch origin failed', 'origin/main not resolvable']);
+  assert.deepEqual(r.summary.warnings, ['git fetch origin failed', NO_DEFAULT]);
   const r2 = await run(parentWorld(), { ancestor: P });
   assert.equal(r2.snapshot.git.originMain, 'abc1234');
   assert.deepEqual(r2.summary.warnings, []);
@@ -602,7 +620,7 @@ test('S10 (CLI): end to end against an http stub: exit 0, summary line with the 
     assert.equal(summary.candidates, 2);
     assert.deepEqual(summary.needs.scopes.sort(), [A, B].sort());
     assert.deepEqual(summary.skipped, []);
-    assert.deepEqual(summary.warnings, ['origin/main not resolvable']);
+    assert.deepEqual(summary.warnings, [NO_DEFAULT]);
     const snap = JSON.parse(readFileSync(out, 'utf8'));
     assert.equal(snap.contract, 'run-wave/snapshot-v1');
     assert.equal(snap.capturedAt, NOW);

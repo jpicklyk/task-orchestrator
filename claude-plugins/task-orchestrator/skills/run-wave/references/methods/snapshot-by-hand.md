@@ -12,7 +12,7 @@ Make the snapshot calls the helper would make, then write `run-wave/snapshot-v1`
 - When the schema answers' `features` list `runSteps`: `config` `effective` for the root; copy its `runSteps` member to `runSteps`, and leave the field out when the answer has none.
 - For each pair of candidates under one parent that an unsatisfied `blocked` dependency edge joins: each item's planner queue note and summary, projected into `scopes` by the rule in `scopes.md`.
 - Per candidate, `notes_read` `list` with no `keys` filter, following `page.next` until it is absent, to find `carry-in-*` keys. When any exist, `dispositions` is the body of the item's carry-in record note (the note marked `purpose: carry-in-dispositions`, else `carry-in-dispositions`), else the `## Carry-in dispositions` section of the planner queue note, else null; projected into `carryIns`.
-- `git rev-parse --show-toplevel`, `git fetch origin`, `git rev-parse origin/main` and `git worktree list --porcelain`.
+- `git rev-parse --show-toplevel`, `git fetch origin`, `git rev-parse origin/HEAD` (when it does not resolve, `origin/main`, else `origin/master`) and `git worktree list --porcelain`.
 - `runs_read` `list` with `status` `open` and `paused`, plus `runs_read` `frontier` per run, projected into `otherRuns`.
 
 Projected fields only: no note bodies and no guidance text, except `scopes` and `carryIns` (the dispositions body is the one place a note body enters). A personal root is the `rootId`, never the snapshot's `ancestorId`.

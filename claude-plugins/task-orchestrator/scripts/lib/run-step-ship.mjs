@@ -81,7 +81,8 @@ const hasAppliesTo = (ctx, when) => ((ctx.doc.meta && ctx.doc.meta.postRun) || [
 
 /** The files `range` changes in one checkout. -> {files, error}: a diff git refused is an error, never an empty list. */
 function diffIn(ctx, dir, range) {
-  const r = ctx.io.git(dir, ['diff', '--name-only', range])
+  // core.quotepath=false: a non-ASCII path prints as its UTF-8 bytes, not C-quoted, so it matches an appliesTo glob
+  const r = ctx.io.git(dir, ['-c', 'core.quotepath=false', 'diff', '--name-only', range])
   // short shas: a report clips each of its lines
   if (!r || r.status !== 0) return { files: [], error: `git cannot diff ${range.replace(/[0-9a-f]{40}/g, (sha) => sha.slice(0, 12))}` }
   return { files: String(r.stdout || '').split('\n').map((l) => l.replace(/\r$/, '').trim()).filter(Boolean), error: null }

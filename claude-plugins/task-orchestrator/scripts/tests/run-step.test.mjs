@@ -3104,6 +3104,34 @@ test('adb6cc21 RS-S10 (AC5): feature closure reads the parent and its children a
   assert.equal(reviewers(shipFlow(ex, MERGED)).length, 1)
 })
 
+test('4362bcf9: feature closure reads every page of children, so an open child past the first page holds the review', () => {
+  let last = { ok: true, data: { items: [{ id: 'k51', role: 'work' }] } }
+  const server = shipServer()
+  const ex = runToDone({
+    headRepo: true, baseFromRepo: true, mutatePlan: (b) => { b.meta.postRun = []; b.meta.scopeId = PARENT },
+    fault: (a, x) => {
+      const args = a.args || {}
+      if (server.on && isTool(a, 'items_read') && args.select === 'list' && args.parentId === PARENT) {
+        return args.cursor === 'c2' ? last : { ok: true, data: { items: [{ id: 'k1', role: 'terminal' }], page: { next: 'c2' } } }
+      }
+      if (server.on && isTool(a, 'items_read') && String(args.itemId) === PARENT) {
+        const data = args.select === 'schema'
+          ? { type: 'feature', notes: [{ key: 'review-checklist', role: 'review' }], seats: [{ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' }] }
+          : { item: { id: PARENT, role: 'review' }, schema: [{ key: 'review-checklist', role: 'review' }] }
+        return { ok: true, data }
+      }
+      return server.fault(a, x)
+    },
+  })
+  server.on = true
+  const reviewers = () => shipFlow(ex, MERGED).filter((a) => a.kind === 'dispatch' && String(a.agent.description).startsWith('reviewer:' + P8)).length
+  assert.equal(reviewers(), 0, 'the child on page 2 is open')
+  last = { ok: false, error: { code: 'internal' } }
+  assert.equal(reviewers(), 0, 'page 2 cannot be read')
+  last = { ok: true, data: { items: [{ id: 'k51', role: 'terminal' }] } }
+  assert.equal(reviewers(), 1)
+})
+
 
 // =============================================================================================
 // Item 77a1348d: the post-merge inputs carry the merge and the shipped run's record, for the cleanup step.
@@ -3878,4 +3906,16 @@ test('a23dfba7: a post-run diff that cannot be read is named in the closed repor
   const steps = [{ step: 'notes', when: 'post-run', appliesTo: ['docs/**'] }]
   const ex = realGitRun(steps, (b) => { b.args.baseSha = NO_SUCH_SHA })
   assert.ok(ex.reports.some((r) => r.event === 'closed' && r.text.includes('post-run: git cannot diff eeeeeeeeeeee..HEAD, check its appliesTo steps')), ex.reports.map((r) => r.text).join('\n'))
+})
+
+test('355f1bfa: a changed file with a non-ASCII name matches appliesTo', () => {
+  for (const name of ['caf\u00e9.md', 'plain.md']) {
+    const ex = realGitRun([{ step: 'live', when: 'post-merge', appliesTo: ['docs/' + name] }], () => {})
+    shipFlow(ex, SHIP)
+    mkdirSync(join(ex.repo, 'docs'), { recursive: true })
+    writeFileSync(join(ex.repo, 'docs', name), 'a\n')
+    gitIn(ex.repo, ['add', '-A'])
+    const sha = gitIn(ex.repo, ['commit', '-q', '-m', 'merged'])
+    assert.equal(stepDecides(shipFlow(ex, { ...MERGED, sha })).length, 1, name)
+  }
 })
