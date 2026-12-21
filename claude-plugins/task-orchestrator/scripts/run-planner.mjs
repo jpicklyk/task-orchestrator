@@ -299,9 +299,7 @@ function runBindRun(args) {
 
 function loadArgsSchema() {
   const p = join(HERE, 'tests', 'fixtures', 'run-planner', 'args-v1.schema.json');
-  if (!existsSync(p)) return null;
-  const text = safeRead(p);
-  return parseJson(text);
+  return parseJson(safeRead(p));
 }
 
 function runValidate(args) {
@@ -309,13 +307,15 @@ function runValidate(args) {
   const doc = parseJson(text);
   if (!doc) return fail(2, 'invalid args', 'bad JSON input');
 
-  const snapshotPath = flagValue(args, '--snapshot', null);
   let snapshot;
-  if (snapshotPath) {
-    snapshot = parseJson(safeRead(snapshotPath)) || undefined;
+  if (args.includes('--snapshot')) {
+    const snapshotPath = flagValue(args, '--snapshot', '');
+    snapshot = parseJson(safeRead(snapshotPath));
+    if (!snapshot) return fail(2, 'snapshot unreadable', snapshotPath || 'no path given');
   }
 
   const schema = loadArgsSchema();
+  if (!schema) return fail(1, 'args schema unreadable', 'the plugin copy is incomplete; reinstall it');
   const result = lib.validatePlanDoc(doc, schema, snapshot);
   emit(JSON.stringify(result));
   process.exit(result.ok ? 0 : 3);
