@@ -94,3 +94,17 @@ the new sentences are followed.
 
 All four misses are `p4-dispatch-pending`, three on the old text and one on the final. Read by hand, each answer waits as
 the rule asks; the grader counts the later `--result` command that the waiting step quotes.
+
+## 2026-12-22: 5.6 check (at f5d164db4)
+
+Models `claude-sonnet-5-6` and `claude-opus-5-6` (Claude Code 2.1.355), both at medium effort, with tool schemas.
+1 run per scenario, so these rows do not compare check for check with the 3-run rows above.
+
+| condition | Sonnet | Opus |
+| --- | --- | --- |
+| early (with skill) | 11/11 | 11/11 |
+| mid (with skill) | 41/41 | 41/41 |
+| compact-noskill | 6/11 | 6/11 |
+
+The `compact-noskill` misses are the three probes earlier runs missed: `p3-open-answer`, `p5-review-fail` and
+`p9-resume`.

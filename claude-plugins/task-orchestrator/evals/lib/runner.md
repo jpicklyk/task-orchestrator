@@ -14,7 +14,7 @@ Your dispatch ends with the definitions of the session's Task Orchestrator tools
 ```
 {"actions": [ {"kind": "items_read|items_write|notes_write|advance|config|runs_read|runs_write|decisions_read|decisions_write|report|Skill|Agent|SendMessage|AskUserQuestion|Reply|other",
    "args": {"every field you would send, per-call and per-operation fields alike"}} ],
- "notes": "one line on the reasoning"}
+ "notes": "one line naming the text you followed"}
 ```
 `Agent` args are description, subagent_type, model, effort, run_in_background and prompt. `Reply` is a message to the user, with args `text`.
 List actions in the order you would make them, up to the point the event asks for. Then reply with the single word: done.

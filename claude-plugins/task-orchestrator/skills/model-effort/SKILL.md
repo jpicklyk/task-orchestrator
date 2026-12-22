@@ -27,7 +27,7 @@ edited. This table is generated from it.
 | `audit-verify-high` | opus | medium | Deep-codebase-audit verification of high and critical findings |
 | `audit-synthesis` | opus | medium | Deep-codebase-audit report synthesis |
 
-Models are Claude Code aliases (`opus`, `sonnet`, `haiku`, `fable`); each resolves to the latest model of its family, so the policy names no version. Automatic escalation ceiling: `high`.
+Models are Claude Code aliases (`opus`, `sonnet`, `haiku`, `fable`); each picks a model of its family, normally the latest, though a provider, organization or Claude Code version can give an older one. The policy names no version. Automatic escalation ceiling: `high`.
 <!-- END GENERATED:dispatch-policy -->
 
 ## Decision order
