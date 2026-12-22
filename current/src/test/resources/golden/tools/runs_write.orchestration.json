@@ -80,7 +80,7 @@
             },
             "removeItems": {
               "type": "array",
-              "description": "Items to remove from the run. Item id: UUID or 8-32 hex. [ops: update]",
+              "description": "Items to remove from the run; their active seats end abandoned. Item id: UUID or 8-32 hex. [ops: update]",
               "items": {
                 "type": "string"
               }

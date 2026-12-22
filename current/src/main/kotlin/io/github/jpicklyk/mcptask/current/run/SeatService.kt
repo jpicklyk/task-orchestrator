@@ -21,7 +21,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.InFlightSeat
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunSeatPort
+import io.github.jpicklyk.mcptask.current.run.internal.app.RunMemberSeats
 import io.github.jpicklyk.mcptask.current.run.internal.app.SeatAdmission
 import java.security.SecureRandom
 import java.time.Duration
@@ -72,7 +72,7 @@ data class SeatEndResult(
  * credential of its kind. It is not a member seat: [activeCount] does not count it and a close's in-flight list never names it.
  * [reissueOrchestrator] replaces a lost one: the old row ends `superseded`, so its token is refused from then on.
  *
- * Also the [RunSeatPort] the run close uses (delegated to the store).
+ * Also the [RunMemberSeats] of the run service: the close's reads and ends are delegated to the store.
  */
 class SeatService(
     private val repositoryProvider: RunStoreProvider,
@@ -80,11 +80,11 @@ class SeatService(
     private val claimService: ClaimService,
     private val configResolver: EffectiveConfigResolver,
     private val random: SecureRandom = SecureRandom()
-) : RunSeatPort {
+) : RunMemberSeats {
     private val store: RunSeatStore get() = repositoryProvider.runSeatStore()
 
     // -------------------------------------------------------------------------
-    // RunSeatPort (the run close)
+    // RunMemberSeats (the run service)
     // -------------------------------------------------------------------------
 
     override suspend fun activeCount(runId: UUID): Int = store.activeCount(runId)
@@ -95,6 +95,34 @@ class SeatService(
         runId: UUID,
         outcome: String
     ): List<InFlightSeat> = store.endActive(runId, outcome)
+
+    override suspend fun endForItems(
+        runId: UUID,
+        rootId: UUID,
+        itemIds: List<UUID>
+    ): Outcome<Unit> =
+        unitOfWork.write(OP_END_FOR_ITEMS) {
+            for (itemId in itemIds) {
+                for (seat in store.list(runId, itemId)) {
+                    val ended = store.end(seat.id, RunSeatOutcome.ABANDONED, now, ITEM_LEFT_SUMMARY) ?: continue
+                    releaseClaimsOf(seat, ClaimReleaseReason.RELEASED)?.let { return@write it }
+                    events.record(
+                        DomainEvent.SeatEnded(
+                            ended.id,
+                            rootId,
+                            runId,
+                            itemId,
+                            ended.seat,
+                            ended.attempt,
+                            RunSeatOutcome.ABANDONED,
+                            ITEM_LEFT_SUMMARY,
+                            emptyList()
+                        )
+                    )
+                }
+            }
+            Outcome.Ok(Unit)
+        }
 
     // -------------------------------------------------------------------------
     // run token
@@ -354,7 +382,11 @@ class SeatService(
         private const val OP_REISSUE_ORCHESTRATOR = "SeatService.reissueOrchestrator"
         private const val OP_ASSIGN = "SeatService.assign"
         private const val OP_END = "SeatService.endSeat"
+        private const val OP_END_FOR_ITEMS = "SeatService.endForItems"
         private const val OP_TOUCH = "SeatService.touch"
+
+        /** The stored summary of a seat the server ended because its item left the run. */
+        private const val ITEM_LEFT_SUMMARY = "The item was removed from the run."
 
         private const val FIELD_SEAT = "/seat"
         private const val FIELD_ITEM_ID = "/itemId"

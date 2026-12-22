@@ -654,7 +654,7 @@ sealed class DomainEvent {
             mapOf("runId" to runId, "itemId" to itemId, "seat" to seat, "attempt" to attempt, "hints" to hints)
     }
 
-    /** A seat assignment ended by its own seat (`end_seat`) with [outcome], [summary] and [links]. */
+    /** A seat assignment ended by its own seat (`end_seat`), or by the server because its item left the run, with [outcome], [summary] and [links]. */
     data class SeatEnded(
         override val entityId: UUID,
         override val rootId: UUID,

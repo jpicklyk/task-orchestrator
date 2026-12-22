@@ -8,7 +8,7 @@ import io.github.jpicklyk.mcptask.current.run.internal.domain.RunLimitDecisions
 /**
  * The server-class answer effects (plan section 3.9, R27), run inside the answer's unit: `attempt-cap` `allow_one`
  * resumes the run (the answered decision itself is the (item, seat) allowance `RunLimits` counts); `skip_item` removes
- * the item from the run and resumes it; `stop` closes it `budget_exhausted` with the full close cascade.
+ * the item, and ends its active seats, and resumes the run; `stop` closes it `budget_exhausted` with the full close cascade.
  *
  * Each acts only while the run is paused by exactly the answered decision; any other answer, class or run state does
  * nothing.

@@ -450,7 +450,10 @@ class RunsBudgetsCapsTest {
             assertTrue(reply.ok(), reply.toString())
             assertEquals("abandoned", w.seatById(assertNotNull(removed.assignmentId))["outcome"])
             assertNull(w.itemRow(w.m1)["claimed_by"], "the ended seat's claim is released")
-            assertEquals(listOf("seat.ended", "run.updated"), eventTypesAfter(w, mark).filter { it == "seat.ended" || it.startsWith("run.") })
+            assertEquals(
+                listOf("seat.ended", "run.updated"),
+                eventTypesAfter(w, mark).filter { it == "seat.ended" || it.startsWith("run.") }
+            )
             assertEquals("unauthenticated", w.endSeat(removed.token).code(), "the ended seat's token is refused")
             assertTrue(w.heartbeat(w.m2, other.token).ok(), "the other item's seat still holds its claim")
             assertTrue(w.assign(run, w.m3, "implementer").reply.ok(), "the run token still works and the slot is free")
