@@ -237,15 +237,15 @@ traits:
           implementer: { model: opus }   # architecture-heavy / multi-file synthesis work
 
   high-stakes:
-    description: "Raises the planner and reviewer seats to the fable model."
+    description: "Raises the planner and reviewer seats to opus at high effort."
     applies_when: "security predicates, auth, data-loss paths or hard-to-reverse design; use sparingly (needs-security-review does not imply it)."
     dispatch:
       queue:
         seats:
-          planner: { model: fable }      # a wrong plan is expensive to unwind
+          planner: { model: opus, effort: high }      # a wrong plan is expensive to unwind
       review:
         seats:
-          reviewer: { model: fable }     # security predicates, auth, data-loss paths
+          reviewer: { model: opus, effort: high }     # security predicates, auth, data-loss paths
 
   reviewed:
     description: "Adds the review record: the findings register (review-checklist), the orchestrator's disposition register and the planner's fix-cycle amendments."
