@@ -24,6 +24,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -101,6 +102,18 @@ class RunsBudgetsCapsTest {
         assertTrue(w.claim(item, assigned.token).ok(), "the seat claims its item")
         return assigned
     }
+
+    private suspend fun remove(
+        w: SeatWorld,
+        run: Opened,
+        item: WorkItem,
+        extra: String = ""
+    ): Reply =
+        w.ops(
+            "runs_write",
+            """{"op":"update","runId":"${run.runId}","removeItems":["${item.id}"]$extra}""",
+            token = run.coordinatorToken
+        )
 
     private suspend fun view(
         w: SeatWorld,
@@ -401,6 +414,87 @@ class RunsBudgetsCapsTest {
             val members = w.rows("SELECT * FROM run_items WHERE run_id = ?", UUID.fromString(run.runId))
             assertEquals(membersBefore - 1, members.size, "one member removed")
             assertTrue(members.none { w.uuidOf(it["item_id"]) == w.m1.id }, "the skipped item is no longer a member")
+        }
+
+    @Test
+    fun `S8 skip_item ends the skipped item's seat, so its slot is free and only the other seats stay active`(): Unit =
+        world { w ->
+            val run = open(w, """{"attemptsPerSeat":1,"maxActiveSeats":2}""")
+            val skipped = seatUp(w, run, w.m1)
+            val other = seatUp(w, run, w.m2, "implementer")
+            val capped = w.assign(run, w.m1, "builder").reply
+            assertEquals("run_paused", capped.code(), capped.toString())
+            val decisionId = assertNotNull(capped.find("pauseDecisionId", capped.error()))
+            val mark = w.rig.maxSeq()
+
+            assertTrue(answer(w, decisionId, "skip_item").ok())
+
+            assertEquals("abandoned", w.seatById(assertNotNull(skipped.assignmentId))["outcome"])
+            assertNull(w.itemRow(w.m1)["claimed_by"], "the ended seat's claim is released")
+            assertEquals(1, eventTypesAfter(w, mark).count { it == "seat.ended" }, "one seat ended: ${eventTypesAfter(w, mark)}")
+            assertTrue(w.heartbeat(w.m2, other.token).ok(), "the other item's seat still holds its claim")
+            val next = w.assign(run, w.m3, "implementer")
+            assertTrue(next.reply.ok(), "the freed slot takes a seat: ${next.reply}")
+        }
+
+    @Test
+    fun `removeItems ends the removed item's seat before run updated, releases its claim, kills its token and frees the slot`(): Unit =
+        world { w ->
+            val run = open(w, """{"maxActiveSeats":2}""")
+            val removed = seatUp(w, run, w.m1)
+            val other = seatUp(w, run, w.m2, "implementer")
+            val mark = w.rig.maxSeq()
+
+            val reply = remove(w, run, w.m1)
+
+            assertTrue(reply.ok(), reply.toString())
+            assertEquals("abandoned", w.seatById(assertNotNull(removed.assignmentId))["outcome"])
+            assertNull(w.itemRow(w.m1)["claimed_by"], "the ended seat's claim is released")
+            assertEquals(
+                listOf("seat.ended", "run.updated"),
+                eventTypesAfter(w, mark).filter { it == "seat.ended" || it.startsWith("run.") }
+            )
+            assertEquals("unauthenticated", w.endSeat(removed.token).code(), "the ended seat's token is refused")
+            assertTrue(w.heartbeat(w.m2, other.token).ok(), "the other item's seat still holds its claim")
+            assertTrue(w.assign(run, w.m3, "implementer").reply.ok(), "the run token still works and the slot is free")
+        }
+
+    @Test
+    fun `a run whose only active seat was on a removed item closes completed`(): Unit =
+        world { w ->
+            val run = w.open()
+            w.assignOk(run, w.m1, "builder")
+            assertFalse(w.close(run, "completed", run.coordinatorToken).ok(), "control: an active seat refuses completed")
+
+            assertTrue(remove(w, run, w.m1).ok())
+
+            val closed = w.close(run, "completed", run.coordinatorToken)
+            assertTrue(closed.ok(), closed.toString())
+        }
+
+    @Test
+    fun `removing an item with no active seat ends no seat`(): Unit =
+        world { w ->
+            val run = w.open()
+            assertTrue(w.endSeat(w.assignOk(run, w.m1, "builder").token).ok())
+            val mark = w.rig.maxSeq()
+
+            assertTrue(remove(w, run, w.m1).ok())
+            assertTrue(remove(w, run, w.m2).ok())
+
+            assertEquals(listOf("run.updated", "run.updated"), eventTypesAfter(w, mark))
+        }
+
+    @Test
+    fun `a refused update ends no seat`(): Unit =
+        world { w ->
+            val run = w.open()
+            val seat = seatUp(w, run, w.m1)
+
+            val refused = remove(w, run, w.m1, extra = ""","expectedVersion":99""")
+
+            assertEquals("version_conflict", refused.code(), refused.toString())
+            assertTrue(w.heartbeat(w.m1, seat.token).ok(), "the seat is still active and holds its claim")
         }
 
     // ------------------------------------------------------------------ S9 active-seat cap

@@ -2267,7 +2267,7 @@ Errors: `ambiguous_id`, `duplicate`, `forbidden`, `idempotency_mismatch`, `inter
 | --- | --- | --- | --- |
 | `runId` | string | yes | Run id: UUID or 8-32 hex. |
 | `addItems` | array of string | no | Items to add to the run. Item id: UUID or 8-32 hex. |
-| `removeItems` | array of string | no | Items to remove from the run. Item id: UUID or 8-32 hex. |
+| `removeItems` | array of string | no | Items to remove from the run; their active seats end abandoned. Item id: UUID or 8-32 hex. |
 | `budget` | object | no | Run budget: attemptsPerSeat, maxActiveSeats; absent means no cap. On open it may not exceed a configured ceiling; on update a field can only be lowered or newly set. |
 | `budget.attemptsPerSeat` | integer | no | Most attempts one seat may take. |
 | `budget.maxActiveSeats` | integer | no | Most seats active at once. |

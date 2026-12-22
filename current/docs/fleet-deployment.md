@@ -467,8 +467,8 @@ and released when it leaves. Entering `work` while another item holds the key fa
 A run's caps are `attempts_per_seat` and `max_active_seats`, under ceilings set in [`runs:`](config-reference.md#runs-runs).
 
 - An `assign` over the attempt cap pauses the run and raises a high-severity `attempt-cap` decision. A director or
-  human answers it: `allow_one` grants one more attempt, `skip_item` drops the item, `stop` closes the run. An
-  orchestrator cannot lift its own cap.
+  human answers it: `allow_one` grants one more attempt, `skip_item` drops the item and ends its seat, `stop` closes
+  the run. An orchestrator cannot lift its own cap.
 - While a run is paused for a limit, a `start` under any of its tokens is refused `run_paused`; a manual pause lets
   in-flight seats finish.
 - An `assign` past `max_active_seats` is `run_at_capacity`; retry when a seat ends.

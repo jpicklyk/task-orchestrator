@@ -26,6 +26,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunCloseHook
+import io.github.jpicklyk.mcptask.current.run.internal.app.RunMemberSeats
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunSeatPort
 import java.util.UUID
 
@@ -43,7 +44,8 @@ import java.util.UUID
  * ## Membership
  *
  * A member is an item of the run's root that has a lifecycle; an item belongs to at most one run that is not closed
- * (`duplicate`); a run holds at most [Run.MAX_MEMBERS] members.
+ * (`duplicate`); a run holds at most [Run.MAX_MEMBERS] members. An item that leaves the run takes its active seats with it
+ * ([RunMemberSeats.endForItems]), so they hold no slot and no longer refuse a `completed` close.
  *
  * ## Close cascade
  *
@@ -69,7 +71,7 @@ class RunService(
     private val unitOfWork: UnitOfWork<RunStoreProvider>,
     private val claimService: ClaimService,
     private val runsConfig: suspend (UUID) -> RunsConfig,
-    private val seats: RunSeatPort = RunSeatPort.NONE,
+    private val seats: RunMemberSeats = RunMemberSeats.NONE,
     private val onClose: RunCloseHook = RunCloseHook.NONE,
     private val decisions: RunDecisionPort = RunDecisionPort.NONE,
     private val rollupSnapshot: RunRollupSnapshot = RunRollupSnapshot.NONE
@@ -178,7 +180,10 @@ class RunService(
             checkMembers(command.addItems, FIELD_ADD_ITEMS, run.rootId, excludeRunId = runId)?.let { return@write err(it) }
 
             if (toAdd.isNotEmpty()) runs.addMembers(runId, toAdd, now)
-            if (toRemove.isNotEmpty()) runs.removeMembers(runId, toRemove)
+            if (toRemove.isNotEmpty()) {
+                runs.removeMembers(runId, toRemove)
+                (seats.endForItems(runId, run.rootId, toRemove) as? Outcome.Err)?.let { return@write it }
+            }
             val changed = run.copy(budget = budget, hints = command.hints ?: run.hints)
             val stored = runs.update(changed, run.version) ?: return@write err(conflictAfterRead(runId, run.version))
             events.record(DomainEvent.RunUpdated(runId, run.rootId, toAdd, toRemove, budgetChanged = budget != run.budget))
@@ -243,8 +248,8 @@ class RunService(
 
     /**
      * Resumes run [runId] after its pause decision [decisionId] was answered (R27). [removeItem], when given, leaves the
-     * run (`skip_item`). Records `run.updated` when the membership changed, then `run.resumed`. Returns null and changes nothing unless the run is PAUSED by exactly [decisionId] (a
-     * decision whose run has since closed or resumed has nothing left to resume).
+     * run (`skip_item`) with its active seats. Records `seat.ended` per seat and `run.updated` when the membership changed,
+     * then `run.resumed`. Returns null and changes nothing unless the run is PAUSED by exactly [decisionId] (a decision whose run has since closed or resumed has nothing left to resume).
      */
     suspend fun resumeAfterDecision(
         runId: UUID,
@@ -257,6 +262,7 @@ class RunService(
             val removed =
                 if (removeItem != null && removeItem in runs.members(runId)) {
                     runs.removeMembers(runId, listOf(removeItem))
+                    (seats.endForItems(runId, run.rootId, listOf(removeItem)) as? Outcome.Err)?.let { return@write it }
                     listOf(removeItem)
                 } else {
                     emptyList()

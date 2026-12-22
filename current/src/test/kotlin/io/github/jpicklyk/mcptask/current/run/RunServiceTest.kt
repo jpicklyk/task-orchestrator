@@ -31,7 +31,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.InFlightSeat
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunCloseHook
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunSeatPort
+import io.github.jpicklyk.mcptask.current.run.internal.app.RunMemberSeats
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.SettableClock
@@ -81,7 +81,7 @@ private class StubSeats(
     var active: Int = 0,
     var holders: Set<AssigneeHolder> = emptySet(),
     var ended: List<InFlightSeat> = emptyList()
-) : RunSeatPort {
+) : RunMemberSeats {
     val endedFor = mutableListOf<UUID>()
 
     override suspend fun activeCount(runId: UUID): Int = active
@@ -95,6 +95,12 @@ private class StubSeats(
         endedFor += runId
         return ended
     }
+
+    override suspend fun endForItems(
+        runId: UUID,
+        rootId: UUID,
+        itemIds: List<UUID>
+    ): Outcome<Unit> = Outcome.Ok(Unit)
 }
 
 /** Records each call with the event types visible at call time (the rows the close unit had written by then). */

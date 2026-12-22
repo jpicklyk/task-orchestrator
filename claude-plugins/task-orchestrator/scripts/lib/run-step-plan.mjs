@@ -11,6 +11,7 @@
 // folder the next --run takes. Pure except through the injected io; it never reads a file under tokens/
 // (io.exists only tests that a seat's token file is there).
 
+import { posix } from 'node:path'
 import { isPlain as isObj } from '../../hooks/lib/plain.mjs'
 import { next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport } from '../run-exec-lib.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
@@ -21,7 +22,7 @@ import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/n
 import {
   invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, readJsonFile, PENDING, BAD, makeCtx, TokenLost, PLUGIN_ROOT, checkResults,
-  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps, exitOf,
 } from './run-step-ctx.mjs'
 
 export const REQUEST_CONTRACT = 'run-wave/request-v1'
@@ -497,29 +498,65 @@ function stageCheckpoint(ctx) {
   return true
 }
 
-/** Step 4: a worktree add for each meta.worktreesToCreate path git does not list yet. */
+/** What git or the refusal said about a failed worktree add, on one line. */
+function gitFailure(ans) {
+  const err = isObj(ans.error) ? ans.error : {}
+  const said = [ans.stderr, ans.stdout, err.fix, err.message, err.code].find((t) => typeof t === 'string' && t.trim())
+  return said ? said.trim().replace(/\s+/g, ' ').slice(0, 300) : `exit ${exitOf(ans)}`
+}
+
+/**
+ * Step 4: a worktree add for each meta.worktreesToCreate path git does not list yet. A failed add stops the run
+ * before it opens; only the failed adds are tried again, and the worktrees already made stay.
+ */
 function stageWorktrees(ctx) {
   const P = ctx.pr
   if (P.worktreesDone) return true
   const want = (ctx.doc.meta && ctx.doc.meta.worktreesToCreate) || []
-  const snap = snapshotOf(ctx) || {}
-  const repo = (snap.git && snap.git.repoRoot) || '.'
+  // from the plan: on the entry that made the run folder, its snapshot file is not written yet
+  const repo = ctx.doc.args.repoRoot || '.'
   const listed = ctx.io.git(repo, ['worktree', 'list', '--porcelain'])
-  const paths = String((listed && listed.stdout) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => normDir(l.slice(9).trim()).toLowerCase())
+  const treeKey = (p) => posix.normalize(normDir(p)).toLowerCase() // a worktreeRoot may hold `..`, which git resolves
+  const paths = String((listed && listed.stdout) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => treeKey(l.slice(9).trim()))
+  const tries = P.worktreeTries || (P.worktreeTries = {})
+  const made = []
+  const failed = []
   let waiting = false
   want.forEach((w, i) => {
-    if (paths.includes(normDir(w.path).toLowerCase())) return
-    const path = ctx.file(`plan/worktree-${i}`)
+    const name = `plan/worktree-${i}`
+    // each retry saves under its own name, so it never reads the earlier failure
+    const path = ctx.file(tries[i] ? `${name}.r${tries[i]}` : name)
     const ans = ctx.read(path)
-    if (ans === undefined) {
+    if (ans !== undefined && exitOf(ans) === 0) {
+      made.push(w.path)
+      // Ship reads the first name to tell which worktrees this run made
+      if (tries[i]) ctx.files.push({ path: ctx.file(name), text: JSON.stringify(ans) })
+    } else if (paths.includes(treeKey(w.path))) return
+    else if (ans === undefined) {
       const argv = ['-C', repo, 'worktree', 'add', w.path]
       if (w.branch) argv.push('-b', w.branch)
       if (w.base) argv.push(w.base)
       ctx.emit({ kind: 'git', argv, saveAs: path })
       waiting = true
-    } else if (Number.isInteger(ans.status) && ans.status !== 0) friction(ctx, `git worktree add ${w.path} exited ${ans.status}`)
+    } else failed.push({ i, text: `${w.path} (${gitFailure(ans)})` })
   })
   if (waiting) return false
+  if (failed.length > 0) {
+    const what = `git worktree add failed for ${failed.map((f) => f.text).join('; ')}${made.length > 0 ? `; created and left in place: ${made.join(', ')}` : ''}`
+    let word = 'stop'
+    if (ctx.executor.kind === 'user-session') {
+      const round = P.worktreeRound || 0
+      ctx.report(`plan/worktrees-failed-${round}`, 'notice', `run-wave: nothing was opened: ${what}. Fix the cause, then answer recheck to try the failed ones again, or stop.`)
+      const w = ctx.ask(`plan/worktrees-wait-${round}`, ['recheck', 'stop'])
+      if (w === PENDING) return false
+      word = w.word
+      P.worktreeRound = round + 1
+    }
+    // counted before a stop too: a later entry on this run folder tries again instead of reading the old failure
+    for (const f of failed) tries[f.i] = (tries[f.i] || 0) + 1
+    if (word === 'stop') return done(ctx, `run-wave: stopped at Step 4, nothing was opened: ${what}; fix the cause, then re-enter on this run folder`)
+    return stageWorktrees(ctx)
+  }
   P.worktreesDone = true
   return true
 }
@@ -1304,9 +1341,7 @@ function drive(env) {
       const path = ctx.file(name)
       const ans = ctx.read(path)
       if (ans !== undefined) {
-        // a failed action with nothing saved reads as {error}: a failed run, never exit 0
-        const exit = Number.isInteger(ans.exit) ? ans.exit : Number.isInteger(ans.status) ? ans.status : ans.ok === false || ans.error ? 1 : 0
-        return { ...ans, exit }
+        return { ...ans, exit: exitOf(ans) }
       }
       return ctx.emit({ kind: 'helper', script: HELPER, argv, saveAs: path })
     }

@@ -82,7 +82,7 @@ data class RunsOpenRequest(
 data class RunsUpdateRequest(
     @Doc(RUN_ID_DOC) val runId: IdRef,
     @Doc("Items to add to the run. $ITEM_DOC") val addItems: List<IdRef> = emptyList(),
-    @Doc("Items to remove from the run. $ITEM_DOC") val removeItems: List<IdRef> = emptyList(),
+    @Doc("Items to remove from the run; their active seats end abandoned. $ITEM_DOC") val removeItems: List<IdRef> = emptyList(),
     @Doc(BUDGET_DOC) val budget: RunBudgetRequest? = null,
     @Doc(HINTS_DOC) val hints: Map<String, String>? = null,
     @Doc("Fails with version_conflict unless the run is at this version.") val expectedVersion: Long? = null
