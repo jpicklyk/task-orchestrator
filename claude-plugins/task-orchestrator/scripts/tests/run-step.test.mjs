@@ -3161,6 +3161,25 @@ test('77a1348d: the post-merge decide inputs carry sha and shipped, with created
   assert.deepEqual(worktrees[0].items, [{ short: args.items[0].short, id: args.items[0].id, seats: [...new Set(args.items[0].stages.map((s) => s.seat))] }])
 })
 
+test('c5272162: a worktree add that succeeded on a retry counts as created by the run', () => {
+  const ex = shipRun(LIVE, { items: { bbbbbbbb: { ...READY } } }, { mutatePlan: (b) => {
+    b.meta.postRun = LIVE
+    b.args.items[0].worktree = '/repo/trees/a'
+    b.args.items[1].worktree = '/repo/trees/b'
+    b.meta.worktreesToCreate = [{ path: '/repo/trees/a' }, { path: '/repo/trees/b' }]
+  } })
+  const save = (name, status) => writeFileSync(join(ex.runDir, 'step', 'plan', name), JSON.stringify({ status, stdout: '' }))
+  mkdirSync(join(ex.runDir, 'step', 'plan'), { recursive: true })
+  save('worktree-0.json', 128)
+  save('worktree-0.r1.json', 128)
+  save('worktree-0.r2.json', 0)
+  save('worktree-1.json', 128)
+  save('worktree-1.r1.json', 128)
+  shipFlow(ex, { event: 'ship' })
+  const { shipped } = stepDecides(shipFlow(ex, { event: 'merged', sha: MERGE_SHA }))[0].inputs
+  assert.deepEqual(shipped.worktrees.map((w) => [w.path, w.created]), [['/repo/trees/a', true], ['/repo/trees/b', false]])
+})
+
 test('77a1348d: shipped lists only the shipping items, and names the others of a shared worktree as unshipped', () => {
   const ex = shipRun(LIVE, {}, { mutatePlan: (b) => { b.meta.postRun = LIVE; b.args.items.forEach((it) => { it.worktree = '/repo/trees/shared' }) } })
   shipFlow(ex, SHIP)

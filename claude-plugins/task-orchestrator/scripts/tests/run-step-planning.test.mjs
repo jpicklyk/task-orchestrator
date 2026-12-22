@@ -389,6 +389,68 @@ test('S7 (background-agent): a Seat skills miss ends done with no open and no wa
   assert.match(p.doneText(), /task-orchestrator-engineering:/, 'the done report names the missing skills')
 })
 
+// Item c5272162: a failed `git worktree add` stops the run before it opens (owner ruling 2026-12-22).
+const isAdd = (a) => a.kind === 'git' && (a.argv || []).includes('add') && a.argv.includes('worktree')
+const addOf = (short) => (a) => isAdd(a) && a.argv.some((x) => norm(x).includes(short))
+const TAKEN = "fatal: a branch named 'x' already exists"
+const failFor = (short) => (a) => (addOf(short)(a) ? { status: 128, stdout: TAKEN } : { status: 0, stdout: '' })
+
+test('c5272162: a failed worktree add opens nothing and waits [recheck, stop], naming the path, the git text and what was created', () => {
+  const p = new Plan({ ...GOOD(), git: failFor('aaaaaaaa') })
+  const r = p.drive({ until: (b, q) => b.some((a) => a.kind === 'wait') || q.hasOpen() })
+  assert.equal(r.code, 0, r.stderr)
+  assert.equal(p.hasOpen(), false, 'the run is not opened')
+  assert.deepEqual(r.out.actions.find((a) => a.kind === 'wait').accept, ['recheck', 'stop'])
+  const path = (short) => p.all.find(addOf(short)).argv[4]
+  const report = r.out.actions.find((a) => a.kind === 'report').text
+  for (const part of [path('aaaaaaaa'), TAKEN, path('bbbbbbbb')]) assert.ok(report.includes(part), `the report names ${part}: ${report}`)
+  p.o.waitText = () => 'stop'
+  p.drive()
+  assert.match(p.doneText(), /nothing was opened/)
+  assert.equal(p.hasOpen(), false)
+})
+
+test('c5272162: recheck retries only the failed add, as often as asked, and then opens', () => {
+  let left = 2
+  const p = new Plan({ ...GOOD(), waitText: () => 'recheck', git: (a) => (addOf('aaaaaaaa')(a) && left-- > 0 ? { status: 128, stdout: TAKEN } : { status: 0, stdout: '' }) })
+  const r = p.drive({ until: (b, q) => q.hasOpen() })
+  assert.equal(r.code, 0, r.stderr)
+  assert.equal(p.all.filter((a) => a.kind === 'wait').length, 2, 'each failure waits once')
+  assert.equal(p.all.filter(addOf('aaaaaaaa')).length, 3)
+  assert.equal(p.all.filter(addOf('bbbbbbbb')).length, 1, 'the add that succeeded is not repeated')
+})
+
+test('c5272162: an add that was refused, with no git status, counts as failed', () => {
+  const p = new Plan({ ...GOOD(), git: (a) => (addOf('aaaaaaaa')(a) ? { ok: false, error: { code: 'refused', fix: 'denied by a rule' } } : { status: 0, stdout: '' }) })
+  const r = p.drive({ until: (b, q) => b.some((a) => a.kind === 'wait') || q.hasOpen() })
+  assert.equal(r.code, 0, r.stderr)
+  assert.equal(p.hasOpen(), false)
+  assert.match(r.out.actions.find((a) => a.kind === 'report').text, /denied by a rule/)
+})
+
+for (const method of ['A', 'B']) {
+  test(`c5272162: a background orchestrator ends done; re-entry on the run folder retries and runs through the launch (method ${method})`, () => {
+    const bg = { kind: 'background-agent', reportTo: 'main', workflow: method === 'A' }
+    const o = { ...GOOD(), flags: { method }, executor: bg, git: failFor('aaaaaaaa') }
+    const p = new Plan(o)
+    p.drive()
+    assert.equal(p.hasOpen(), false)
+    assert.ok(!p.all.some((a) => a.kind === 'wait'), 'no wait')
+    assert.match(p.doneText(), /nothing was opened/)
+    p.o.git = () => ({ status: 0, stdout: '' })
+    assert.equal(p.resume().code, 0, p.res.stderr)
+    const kind = method === 'A' ? 'workflow' : 'dispatch'
+    const r = p.drive({ until: (b) => b.some((a) => a.kind === kind) })
+    assert.equal(r.code, 0, r.stderr)
+    assert.ok(p.hasOpen(), 'the retry reaches the open')
+    // the batch after the launch is what an uninterrupted run gets
+    const plain = new Plan({ ...o, git: undefined })
+    plain.drive({ until: (b) => b.some((a) => a.kind === kind) })
+    const after = (q) => { const x = q.send(q.carry(q.res.out.actions)); assert.equal(x.code, 0, x.stderr); return x.out.actions.map((a) => a.kind) }
+    assert.deepEqual(after(p), after(plain))
+  })
+}
+
 test('S8 (AC5): the open names tokenOut to tokens/coordinator.token; a saved answer holding a token key (depth or in an array) exits 3; no token value reaches an output or state', () => {
   const p = new Plan({ ...GOOD() })
   const r = p.drive({ until: (b) => b.some((a) => hasOp(a, 'runs_write', 'open')) })
