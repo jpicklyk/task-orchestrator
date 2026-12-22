@@ -107,3 +107,17 @@ models on both texts), and none of the eleven files its scenarios read (`read_in
 `git diff origin/main -- <file>` is empty for each. The only run-wave file the set reads is
 `run-wave/references/post-run.md`, which this change did not touch. A run would score the same text twice. If the item's
 AC 5 is read as wanting the numbers anyway, say so and the set is run as its README says.
+
+## 2026-12-22: 5.6 check, drift suite only (at f5d164db4)
+
+Models `claude-sonnet-5-6` and `claude-opus-5-6` (Claude Code 2.1.355), both at medium effort, one run per cell,
+`claude -p` with Read only, core file included (workflow variant), each runner handed its own entry. `labels` and
+`gates` were not run.
+
+| suite | Sonnet | Opus |
+| --- | --- | --- |
+| drift | 143/144 | 144/144 |
+
+The one miss is Sonnet, `compact-noskill__p2-fix-dispatch`, the fix label check, the same miss as the 2026-12-12 rows;
+it failed again on its one rerun. One Sonnet answer (`mid__p1-gate-dispatch`) was not valid JSON and passed when run
+once more.

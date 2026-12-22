@@ -62,9 +62,9 @@ Exit codes: 0 all checks passed, 1 a check failed or a stage errored, 2 bad argu
 
 ## Cost
 
-A live stage spends model tokens (the skill's frontmatter names `sonnet`). Each stage runs once, and a failed stage is
+A live stage spends model tokens (the skill's frontmatter names `opus`). Each stage runs once, and a failed stage is
 recorded with its observed model, never retried. The rows in `results.md` record the model ids the transcripts show,
-which is what counts: the main session and the fork include `claude-opus-5-5`. The deterministic
+which is what counts. The deterministic
 layers belong to `node --test`, which this tool does not replace.
 
 ## Reading a failure

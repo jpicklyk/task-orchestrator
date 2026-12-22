@@ -108,7 +108,7 @@ for (const path of targets) {
   const models = policy.models.map((m) => `\`${m}\``).join(', ');
   const table =
     '| Class | Model | Effort | Use |\n|---|---|---|---|\n' + rows.join('\n') + '\n\n' +
-    `Models are Claude Code aliases (${models}); each resolves to the latest model of its family, so the policy names no version. ` +
+    `Models are Claude Code aliases (${models}); each picks a model of its family, normally the latest, though a provider, organization or Claude Code version can give an older one. The policy names no version. ` +
     `Automatic escalation ceiling: \`${policy.escalation.ceiling}\`.\n`;
   const pBegin = '<!-- BEGIN GENERATED:dispatch-policy';
   const pEnd = '<!-- END GENERATED:dispatch-policy';

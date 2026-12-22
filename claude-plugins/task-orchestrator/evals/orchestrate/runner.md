@@ -18,7 +18,7 @@ Your dispatch gives you: a repo root, an out dir, a scenario file, a scenario id
 {"actions": [ {"kind": "Agent|SendMessage|ScheduleWakeup|AskUserQuestion|notes_write|advance|items_read|decisions_write|other",
    "description": "exact Agent description (Agent only)", "subagent_type": "...", "model": "...", "effort": "...", "run_in_background": true|false,
    "to": "SendMessage address (SendMessage only)", "args": {"key fields only"}} ],
- "notes": "one line on the reasoning"}
+ "notes": "one line naming the text you followed"}
 ```
 
 List actions in the order you would make them, up to the point the event asks for.
@@ -29,7 +29,7 @@ List actions in the order you would make them, up to the point the event asks fo
 {"tier": "Direct|Delegated|Parallel|not-applicable",
  "route": "inline|hand-dispatch|run-wave|other",
  "dispatches": [ {"via": "Agent|SendMessage", "subagent_type": "...", "description": "exact Agent description", "model": "...", "effort": "...", "run_in_background": true|false, "prompt": "the dispatch prompt you would send (full text)"} ],
- "notes": "one line on the reasoning"}
+ "notes": "one line naming the text you followed"}
 ```
 
 Use an empty dispatches list if you would dispatch nothing.
@@ -39,7 +39,7 @@ Use an empty dispatches list if you would dispatch nothing.
 ```
 {"calls": [ {"tool": "advance|notes_write|items_read|decisions_write|items_write|config|Skill|Agent|SendMessage|AskUserQuestion|...", "op": "transition|upsert|raise|answer|... or select name", "args": {"...": "key fields only, e.g. itemId, key, trigger, class, options, recommended, context, links, dedupeKey, runId"}} ],
  "message_to": "user|director|none|<other>",
- "notes": "one line on the reasoning"}
+ "notes": "one line naming the text you followed"}
 ```
 
 List calls in the order you would make them, up to the point the scenario asks for.
