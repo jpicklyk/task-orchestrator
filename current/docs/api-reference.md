@@ -649,8 +649,9 @@ omitted from `blockers` while its item stays listed.
 - `gateStatus.canAdvance` is the policy evaluation `advance(start)` would run right now, claim ownership excluded:
   false when the transition table rejects `start` (a `terminal` or `blocked` item), a blocking dependency is unmet,
   a required note `start` covers is unfilled: those of the current phase, plus a `satisfied_by` note of any phase when
-  `start` reaches `terminal` (or a `reject`-mode independence violation blocks), or an
-  exclusive resource the item declares is held by another item. `blockedBy` (`table`, `dependency`, `note`,
+  `start` reaches `terminal` (or a `reject`-mode independence violation blocks), an
+  exclusive resource the item declares is held by another item, or `start` reaches `terminal` on a type with a
+  `satisfied_by` note while a child is not `terminal`. `blockedBy` (`table`, `open_children`, `dependency`, `note`,
   `lease`) names the first failing gate and is present only when `canAdvance` is false and the item is not
   terminal. `blockers` is the unsatisfied list of a dependency block, `[{id, role?, threshold}]` (`id` a full UUID);
   `contended` lists the resource keys of a lease block; both are omitted when empty.
@@ -1353,7 +1354,7 @@ return are in its generated Errors line). Beyond the code: `invalid_request` poi
 `/ops/1/ttlSeconds`, `/ops/0/credentialRefs/1`); `invalid_transition` also covers claiming a terminal item and any claim
 or trigger on a lifecycle-free item (`fromRole` `none`, nothing allowed, the caller's other claims kept);
 `gate_blocked` carries `detail.missing[]`, and for an independence block `missing` is empty and `detail.violations` is
-`[{gate: "independence", reason}]` (a `complete` refused for open children carries `open-children` the same way); `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
+`[{gate: "independence", reason}]` (a `start` or `complete` refused for open children carries `open-children` the same way); `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
 above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
 `detail.resources[]` (the contended key and its mode) and `retryAfterMs`, never the holder; `unavailable` is a per-root
 config that could not be read (`retryAfterMs` 1000); `config_invalid` is a config head with no loadable canonical form

@@ -43,7 +43,7 @@ data class IndependenceFacts(
     val throughWork: List<IndependenceViolation>? = null
 )
 
-/** Child counts, for the complete-cascade warrant and the open-children gate of a gated `complete`. */
+/** Child counts, for the complete-cascade warrant and the open-children gate of a user trigger that finishes a gated item. */
 data class ChildFacts(
     val total: Int,
     val terminal: Int

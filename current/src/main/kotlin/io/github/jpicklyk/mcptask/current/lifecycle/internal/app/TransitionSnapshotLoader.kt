@@ -14,6 +14,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.OwnershipFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecision
 import io.github.jpicklyk.mcptask.current.lifecycle.RequiredNote
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
+import io.github.jpicklyk.mcptask.current.lifecycle.finishesItem
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.AcceptanceFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.GatePredicate
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.NoteScope
@@ -113,7 +114,7 @@ internal data class LoadedSnapshot(
  * Reads only what the trigger can need: notes and independence only when the trigger's note gate applies,
  * a schema matched and the table resolves a target; the [AcceptanceFacts] only when that target is terminal and a required
  * entry is satisfied by a decision (a cancel-origin cascade reads the notes only for such a type, and no independence
- * facts); child counts only for a complete cascade and a `complete` of such a type; blockers only when the table target is
+ * facts); child counts only for a complete cascade and a user trigger that finishes an item of such a type; blockers only when the table target is
  * WORK, REVIEW or TERMINAL (and the trigger is not `cancel`); requirements and leases only when the lease
  * input is enforced and the target is WORK (zero lease-store reads when no exclusive key is declared); the item's open
  * run ([openRunResolver]) only when the seat input is enforced for a non-human caller, the trigger is a user trigger and
@@ -185,7 +186,7 @@ class TransitionSnapshotLoader(
         }
 
         val children =
-            if (trigger is Trigger.Cascade.Complete || (trigger == Trigger.User.COMPLETE && gated)) {
+            if (trigger is Trigger.Cascade.Complete || (gated && finishesItem(trigger, target))) {
                 val counts = workItemRepository.countChildrenByRole(item.id)
                 ChildFacts(total = counts.values.sum(), terminal = counts[Role.TERMINAL] ?: 0)
             } else {
