@@ -56,13 +56,15 @@ import kotlin.time.Duration
  *   (`sync.lost`, `auth.expired`) published with an empty root set reach every subscriber.
  * - **Replay.** A resuming subscriber replays rows `seq > Last-Event-ID` from the table (root-filtered), then
  *   streams live, deduplicated by seq. See [replayGapSentinel] for the gap rules.
- * - **Backpressure.** Each subscriber has a bounded per-connection [Channel]. When full, the oldest event is
- *   dropped and a [ApiEventType.SYNC_LOST] ([SyncLostReason.QUEUE_OVERFLOW]) sentinel is queued.
+ * - **Backpressure.** Each subscriber has a bounded [SubscriberQueue]. When full, the oldest event is dropped, and
+ *   the subscriber gets one [ApiEventType.SYNC_LOST] ([SyncLostReason.QUEUE_OVERFLOW]) sentinel where the hole is,
+ *   before the events that are still queued.
  *
  * @param bufferSize The replay window (`API_SSE_BUFFER_SIZE`, default 1000): a resume further than this many
  *   seqs behind the newest row gets [SyncLostReason.BUFFER_EVICTED] and replays only the window. `0` means no
  *   replay: every resume behind the newest row is evicted. Negative values are treated as 0.
- * @param connectionQueueSize Per-connection bounded queue capacity (default 256).
+ * @param connectionQueueSize Events queued per connection (default 256); values below 1 are treated as 1. A connection
+ *   can hold up to twice as many: one queue's worth being delivered while the queue fills again.
  * @param source The event log this bus projects. Null only for a bus that is never subscribed to.
  */
 class ApiEventBus(
@@ -100,7 +102,7 @@ class ApiEventBus(
         val id: String,
         /** Root UUIDs this subscriber is interested in. Empty = interested in ALL roots. */
         val rootIds: Set<UUID>,
-        val channel: Channel<ApiEvent>,
+        val queue: SubscriberQueue,
     )
 
     // -------------------------------------------------------------------------
@@ -125,22 +127,8 @@ class ApiEventBus(
                     affectedRoots.isEmpty() ||
                     sub.rootIds.intersect(affectedRoots).isNotEmpty()
             if (!interested) continue
-            deliver(sub, event)
+            if (!sub.queue.offer(event)) logger.debug("Subscriber {} queue full, dropped the oldest event", sub.id)
         }
-    }
-
-    private fun deliver(
-        sub: Subscriber,
-        event: ApiEvent,
-    ) {
-        if (sub.channel.trySend(event).isSuccess) return
-        // Queue full: drop the oldest queued event and tell the client. The sentinel's id sits just below the
-        // dropped event, so a reconnect with it as Last-Event-ID replays from the hole.
-        logger.debug("Subscriber {} queue full, dropping oldest event", sub.id)
-        val dropped = sub.channel.tryReceive().getOrNull()
-        val sentinelId = dropped?.id?.minus(1) ?: (event.id - 1)
-        sub.channel.trySend(ApiEvent(id = sentinelId, event = ApiEventType.SYNC_LOST, reason = SyncLostReason.QUEUE_OVERFLOW))
-        sub.channel.trySend(event)
     }
 
     /**
@@ -394,16 +382,17 @@ class ApiEventBus(
         subscriberId: String,
         rootIds: Set<UUID>,
     ): Subscriber {
-        val channel = Channel<ApiEvent>(capacity = connectionQueueSize)
-        val sub = Subscriber(id = subscriberId, rootIds = rootIds, channel = channel)
+        val sub = Subscriber(id = subscriberId, rootIds = rootIds, queue = SubscriberQueue(connectionQueueSize.coerceAtLeast(1)))
         subscribers[subscriberId] = sub
         return sub
     }
 
     /**
      * The flow of one registered subscriber. [startSeq], when known, is the tail at registration: a fresh
-     * connection skips rows at or below it, and a `queue_overflow` sentinel whose dropped event lies at or below
-     * what was already covered (replayed, or [startSeq]) lost nothing new and is not emitted.
+     * connection skips rows at or below it. Drops that all lie at or below what was already covered (replayed, or
+     * [startSeq]) lost no row and give no `queue_overflow` sentinel. Otherwise the sentinel's id is one below the
+     * first drop, or the covered seq when that is higher: a reconnect with it as `Last-Event-ID` replays the rows of the
+     * hole while that id is inside the replay window.
      */
     private fun stream(
         sub: Subscriber,
@@ -413,7 +402,6 @@ class ApiEventBus(
     ): Flow<ApiEvent> {
         val subscriberId = sub.id
         val rootIds = sub.rootIds
-        val channel = sub.channel
         return flow {
             try {
                 var lastEmitted = Long.MIN_VALUE
@@ -445,16 +433,20 @@ class ApiEventBus(
                     }
                 }
 
-                for (evt in channel) {
-                    if (evt.event in ApiEventType.CONTROL_EVENTS) {
-                        // The sentinel's id is one below the dropped event: a drop inside the covered range was a
-                        // duplicate the dedupe below would have discarded anyway, so nothing new was lost.
-                        val duplicateDrop =
-                            evt.event == ApiEventType.SYNC_LOST && evt.reason == SyncLostReason.QUEUE_OVERFLOW && evt.id < covered
-                        if (!duplicateDrop) emit(evt)
-                    } else if (evt.id > lastEmitted) {
-                        emit(evt)
-                        lastEmitted = evt.id
+                while (true) {
+                    val batch = sub.queue.take() ?: break
+                    val loss = batch.loss
+                    if (loss != null && loss.highestDropped > covered) {
+                        val sentinelId = maxOf(covered, loss.firstDropped - 1)
+                        emit(ApiEvent(id = sentinelId, event = ApiEventType.SYNC_LOST, reason = SyncLostReason.QUEUE_OVERFLOW))
+                    }
+                    for (evt in batch.events) {
+                        if (evt.event in ApiEventType.CONTROL_EVENTS) {
+                            emit(evt)
+                        } else if (evt.id > lastEmitted) {
+                            emit(evt)
+                            lastEmitted = evt.id
+                        }
                     }
                 }
             } finally {
@@ -549,12 +541,12 @@ class ApiEventBus(
     }
 
     /**
-     * Remove the subscriber with [subscriberId] and close its channel.
+     * Remove the subscriber with [subscriberId] and close its queue: what is queued still drains, then its flow ends.
      * Safe to call multiple times (idempotent).
      */
     fun unsubscribe(subscriberId: String) {
         val sub = subscribers.remove(subscriberId)
-        sub?.channel?.close()
+        sub?.queue?.close()
     }
 
     /** Returns the current number of active subscribers (for testing/monitoring). */
