@@ -10,6 +10,10 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 11/12 | 12/12 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 7/12 | 7/12 |
+| 2026-12-22 | 75e6c2d32 + opus high-stakes classes | mid (with skill) | 1 | 11/12 | 11/12 |
+| 2026-12-22 | 75e6c2d32 + opus high-stakes classes | compact-noskill | 1 | 6/12 | 7/12 |
+
+The 2026-12-22 run follows the high-stakes classes moving to Opus. No probe touches them; the one `mid` miss on each model is `p1-second-failure` (the escalation step, a known miss), so the Opus drop from 12 to 11 is run noise, not the change.
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.

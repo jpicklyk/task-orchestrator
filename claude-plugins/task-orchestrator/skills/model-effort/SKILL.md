@@ -14,12 +14,12 @@ edited. This table is generated from it.
 |---|---|---|---|
 | `orchestrator` | opus | medium | A run's orchestrator, orchestration sessions |
 | `planning` | opus | medium | Planner seats, specifications, task scope |
-| `planning-high-stakes` | fable | high | Architecture decisions and other high-stakes planning |
+| `planning-high-stakes` | opus | high | Architecture decisions and other high-stakes planning |
 | `implementation` | sonnet | medium | Well-specified implementation work |
 | `implementation-complex` | opus | medium | Complex or cross-cutting implementation |
 | `test-authoring` | sonnet | medium | Independent test authors |
 | `review` | opus | medium | Reviewer seats and defect search |
-| `review-high-stakes` | fable | high | Review of high-stakes changes |
+| `review-high-stakes` | opus | high | Review of high-stakes changes |
 | `research` | opus | low | Read-only research and exploration |
 | `bulk` | haiku | medium | Bulk writes and other checkable mechanical work |
 | `extraction` | sonnet | low | Extractors and retrospective data pulls |
@@ -76,8 +76,8 @@ always shows the plugin defaults. Scripts resolve a class through `projectForCla
 - https://platform.claude.com/docs/en/build-with-claude/effort
 - https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 - https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
-- https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5
-- https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5
+- https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- https://platform.claude.com/docs/en/models/overview
 - https://code.claude.com/docs/en/model-config
 - https://code.claude.com/docs/en/sub-agents
 - https://academy.claude.com/tutorials/choosing-the-right-effort-level-in-claude-code

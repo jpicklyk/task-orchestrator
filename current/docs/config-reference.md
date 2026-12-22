@@ -58,7 +58,7 @@ work_item_schemas:
 ### Seat dispatch precedence
 
 For each (phase, seat) the first per-seat dispatch override in trait order wins whole, with no field merge (item
-`traits` first, then `default_traits`). One exception: an override that only sets `model`, from a trait with no
+`traits` first, then `default_traits`). One exception: an override that sets `model` and leaves `agent` alone (`effort` may be set), from a trait with no
 phase-level dispatch, outranks the others whatever their order. `config` `validate` warns when a `default_traits` list
 puts such a trait after another override for the same seat.
 
