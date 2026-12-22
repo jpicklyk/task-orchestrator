@@ -393,7 +393,7 @@ test('S7 (background-agent): a Seat skills miss ends done with no open and no wa
 const isAdd = (a) => a.kind === 'git' && (a.argv || []).includes('add') && a.argv.includes('worktree')
 const addOf = (short) => (a) => isAdd(a) && a.argv.some((x) => norm(x).includes(short))
 const TAKEN = "fatal: a branch named 'x' already exists"
-const failFor = (short) => (a) => (addOf(short)(a) ? { status: 128, stdout: TAKEN } : { status: 0, stdout: '' })
+const failFor = (short) => (a) => (addOf(short)(a) ? { status: 128, stdout: '', stderr: TAKEN } : { status: 0, stdout: '' })
 
 test('c5272162: a failed worktree add opens nothing and waits [recheck, stop], naming the path, the git text and what was created', () => {
   const p = new Plan({ ...GOOD(), git: failFor('aaaaaaaa') })
@@ -409,6 +409,39 @@ test('c5272162: a failed worktree add opens nothing and waits [recheck, stop], n
   assert.match(p.doneText(), /nothing was opened/)
   assert.equal(p.hasOpen(), false)
 })
+
+// With a real repository the created worktree shows in git's list, and the root may be written with `..`.
+for (const root of ['trees', '../elsewhere/trees']) {
+  test(`c5272162: a real repository names the created worktree, and a retried add is saved as the run's own (root ${root})`, () => {
+    const dir = norm(mkdtempSync(join(tmpdir(), 'run-step-wt-')))
+    const repo = `${dir}/repo`
+    const git = (...argv) => spawnSync('git', argv, { encoding: 'utf8' })
+    const base = gitFixed(repo, ['commit', '--allow-empty', '-q', '-m', 'base'])
+    let broken = true
+    const run = (a) => {
+      if (!isAdd(a)) return { status: 0, stdout: '' }
+      const r = git(...a.argv)
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr }
+    }
+    const snap = (s) => { Object.assign(s.git, { repoRoot: repo, originMain: base }); s.profile = { ...(s.profile || {}), worktreeRoot: root } }
+    const p = new Plan({ ...GOOD(), git: run, snap, waitText: () => 'recheck' })
+    // the first try fails with nothing saved, as an executor whose shell call was refused answers it
+    const perform = p.perform.bind(p)
+    p.perform = (a) => (isAdd(a) && addOf('aaaaaaaa')(a) && broken ? { id: a.id, ok: false, error: { code: 'refused' } } : perform(a))
+    const r = p.drive({ until: (b, q) => b.some((a) => a.kind === 'wait') || q.hasOpen() })
+    assert.equal(r.code, 0, r.stderr)
+    const add = (short) => p.all.find(addOf(short))
+    assert.ok(add('bbbbbbbb').argv[4].includes(root), 'fixture: the worktree root is the one asked for')
+    assert.ok(r.out.actions.find((a) => a.kind === 'report').text.includes(`created and left in place: ${add('bbbbbbbb').argv[4]}`))
+    broken = false
+    const saveAs = add('aaaaaaaa').saveAs
+    p.drive({ until: (b, q) => q.hasOpen() })
+    assert.equal(p.hasOpen(), true)
+    assert.equal(p.all.filter(addOf('bbbbbbbb')).length, 1)
+    assert.equal(JSON.parse(readFileSync(saveAs, 'utf8')).status, 0, 'Ship reads this name to tell which worktrees the run made')
+    rmSync(dir, { recursive: true, force: true })
+  })
+}
 
 test('c5272162: recheck retries only the failed add, as often as asked, and then opens', () => {
   let left = 2
