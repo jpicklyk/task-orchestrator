@@ -116,7 +116,8 @@ class SlowSubscriberOverflowTest {
             withTimeoutOrNull(5.seconds) {
                 flow.collect { event ->
                     received += event
-                    if (event.id == first.last()) {
+                    // The second marker carries this id too, so the type tells the row apart.
+                    if (event.event == ApiEventType.ITEM_CREATED && event.id == first.last()) {
                         second += emitIds(QUEUE + 1)
                         bus.unsubscribe(SUB)
                     }
