@@ -63,7 +63,8 @@ import kotlin.time.Duration
  * @param bufferSize The replay window (`API_SSE_BUFFER_SIZE`, default 1000): a resume further than this many
  *   seqs behind the newest row gets [SyncLostReason.BUFFER_EVICTED] and replays only the window. `0` means no
  *   replay: every resume behind the newest row is evicted. Negative values are treated as 0.
- * @param connectionQueueSize Events queued per connection (default 256); values below 1 are treated as 1.
+ * @param connectionQueueSize Events queued per connection (default 256); values below 1 are treated as 1. A connection
+ *   can hold up to twice as many: one queue's worth being delivered while the queue fills again.
  * @param source The event log this bus projects. Null only for a bus that is never subscribed to.
  */
 class ApiEventBus(
@@ -389,8 +390,9 @@ class ApiEventBus(
     /**
      * The flow of one registered subscriber. [startSeq], when known, is the tail at registration: a fresh
      * connection skips rows at or below it. Drops that all lie at or below what was already covered (replayed, or
-     * [startSeq]) lost nothing new and give no `queue_overflow` sentinel. Otherwise the sentinel's id is one below the
-     * first drop, or the covered seq when that is higher, so a reconnect with it as `Last-Event-ID` replays the hole.
+     * [startSeq]) lost no row and give no `queue_overflow` sentinel. Otherwise the sentinel's id is one below the
+     * first drop, or the covered seq when that is higher: a reconnect with it as `Last-Event-ID` replays the rows of the
+     * hole while that id is inside the replay window.
      */
     private fun stream(
         sub: Subscriber,
@@ -432,20 +434,18 @@ class ApiEventBus(
                 }
 
                 while (true) {
-                    when (val entry = sub.queue.take() ?: break) {
-                        is SubscriberQueue.Loss ->
-                            if (entry.highestDropped > covered) {
-                                val sentinelId = maxOf(covered, entry.firstDropped - 1)
-                                emit(ApiEvent(id = sentinelId, event = ApiEventType.SYNC_LOST, reason = SyncLostReason.QUEUE_OVERFLOW))
-                            }
-                        is SubscriberQueue.Queued -> {
-                            val evt = entry.event
-                            if (evt.event in ApiEventType.CONTROL_EVENTS) {
-                                emit(evt)
-                            } else if (evt.id > lastEmitted) {
-                                emit(evt)
-                                lastEmitted = evt.id
-                            }
+                    val batch = sub.queue.take() ?: break
+                    val loss = batch.loss
+                    if (loss != null && loss.highestDropped > covered) {
+                        val sentinelId = maxOf(covered, loss.firstDropped - 1)
+                        emit(ApiEvent(id = sentinelId, event = ApiEventType.SYNC_LOST, reason = SyncLostReason.QUEUE_OVERFLOW))
+                    }
+                    for (evt in batch.events) {
+                        if (evt.event in ApiEventType.CONTROL_EVENTS) {
+                            emit(evt)
+                        } else if (evt.id > lastEmitted) {
+                            emit(evt)
+                            lastEmitted = evt.id
                         }
                     }
                 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -84,6 +85,25 @@ class SlowSubscriberOverflowTest {
             bus.unsubscribe(SUB)
 
             assertEquals(rows(ids), delivered(flow.toList()))
+        }
+
+    @Test
+    fun `drops that end exactly at the end of the replay give no marker`(): Unit =
+        runBlocking {
+            val flow = bus.connect(SUB, emptySet(), lastEventId = FROM_START.toLong())
+            val replayed = emitIds(3)
+            val live = mutableListOf<Long>()
+            val received = mutableListOf<ApiEvent>()
+            flow.collect { event ->
+                received += event
+                if (event.id == replayed.first()) {
+                    // The replay is read, not yet delivered: a full queue of new rows pushes out the three replayed ones only.
+                    live += emitIds(QUEUE)
+                    bus.unsubscribe(SUB)
+                }
+            }
+
+            assertEquals(rows(replayed + live), delivered(received))
         }
 
     @Test
@@ -160,6 +180,21 @@ class SlowSubscriberOverflowTest {
         }
 
     @Test
+    fun `unsubscribing while the collector waits ends the flow`(): Unit =
+        runBlocking {
+            val flow = bus.connect(SUB, emptySet())
+            // Undispatched: it runs up to its first suspension, the wait for an event.
+            val collector = async(start = CoroutineStart.UNDISPATCHED) { flow.toList() }
+            assertTrue(collector.isActive, "the collector must be waiting")
+
+            bus.unsubscribe(SUB)
+            val received = withTimeoutOrNull(5.seconds) { collector.await() }
+            collector.cancelAndJoin()
+
+            assertEquals(emptyList<ApiEvent>(), received, "null: the flow did not end")
+        }
+
+    @Test
     fun `publishing to a full queue while it is unsubscribed returns`(): Unit =
         runBlocking {
             val seq = AtomicLong(EventStore.SEQ_FLOOR)
@@ -221,8 +256,8 @@ class SlowSubscriberOverflowTest {
             for (event in received) {
                 val sinceRow = lastMarker
                 if (event.event == ApiEventType.SYNC_LOST) {
-                    // An overflow while a marker is being delivered gives a second one, further on.
-                    if (sinceRow == null) assertEquals(previous, event.id) else assertTrue(event.id > sinceRow)
+                    assertNull(sinceRow, "a marker must be followed by a row, not by marker ${event.id}")
+                    assertEquals(previous, event.id)
                     lastMarker = event.id
                     markers++
                 } else {

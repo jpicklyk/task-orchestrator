@@ -6,25 +6,25 @@ import kotlinx.coroutines.channels.Channel
  * The bounded queue of one [ApiEventBus] subscriber: any number of publishers, one consumer.
  *
  * When full, [offer] drops the oldest event and widens the pending [Loss]. Drops come only from the front, so the
- * hole is always before everything still queued: [take] returns the loss first, and the loss never takes a slot.
+ * hole is always before everything still queued. [take] empties the queue, so a later drop is a hole behind the whole
+ * batch: however fast events arrive, each loss comes with the events that survived it.
  *
  * @param capacity Events held at once; at least 1.
  */
 internal class SubscriberQueue(
     private val capacity: Int,
 ) {
-    /** What [take] returns. */
-    sealed interface Entry
-
-    data class Queued(
-        val event: ApiEvent,
-    ) : Entry
+    /** What [take] returns: the [loss], if any, lies before all of [events], which is never empty. */
+    class Batch(
+        val loss: Loss?,
+        val events: List<ApiEvent>,
+    )
 
     /** Events dropped since the last [take]: the ids of the first and of the highest one. */
-    data class Loss(
+    class Loss(
         val firstDropped: Long,
         val highestDropped: Long,
-    ) : Entry
+    )
 
     /** Guards the three fields below; never held across a suspension. */
     private val lock = Any()
@@ -56,16 +56,17 @@ internal class SubscriberQueue(
         return !dropped
     }
 
-    /** The pending loss, else the oldest event, waiting for one; null once closed and drained. */
-    suspend fun take(): Entry? {
+    /** Removes everything queued, with the pending loss, waiting for an event if there is none; null once closed and drained. */
+    suspend fun take(): Batch? {
         while (true) {
             synchronized(lock) {
-                val pending = loss
-                if (pending != null) {
+                // A loss never waits alone: the offer that dropped an event also queued one.
+                if (events.isNotEmpty()) {
+                    val batch = Batch(loss, events.toList())
                     loss = null
-                    return pending
+                    events.clear()
+                    return batch
                 }
-                events.removeFirstOrNull()?.let { return Queued(it) }
                 if (closed) return null
             }
             // Fails at once when the queue is closed meanwhile; the state read above then ends the loop.
