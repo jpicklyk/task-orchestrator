@@ -368,6 +368,18 @@ curl -s "https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/maven-metadata.xm
 Flag any pin that is behind latest stable, on a `beta`/`alpha`/`-rc` version, or named in an
 open CVE advisory.
 
+The release job also runs a pinned `mcp-publisher` (version and sha256 in
+`.github/workflows/docker-publish.yml`), which no other check watches. Compare it with the latest release:
+
+```bash
+grep -E "MCP_PUBLISHER_(VERSION|SHA256):" .github/workflows/docker-publish.yml
+gh release view --repo modelcontextprotocol/registry --json tagName,assets \
+  --jq '.tagName, (.assets[] | select(.name == "mcp-publisher_linux_amd64.tar.gz") | .digest)'
+```
+
+When the pin is behind, set both values together from that output (the digest without its `sha256:`
+prefix): a new version with the old hash stops the release job after the image is already pushed.
+
 **Critical — verify remediation, not just the bump.** A version bump closes a CVE only when the
 dependency's *bundled component* version is at or above the CVE's upstream fixed-in version.
 Never write "addresses CVE-X" in a commit, changelog, PR body, or note without citing BOTH:
@@ -380,7 +392,7 @@ Never write "addresses CVE-X" in a commit, changelog, PR body, or note without c
 > because a bump to `sqlite-jdbc 3.49.1.0` (bundles SQLite 3.49.1) was recorded as remediation
 > without checking the bundled version.
 
-If the audit finds a live CVE or a materially stale pin, land the dependency fix as **its own PR
+If the audit finds a live CVE, a materially stale pin or an `mcp-publisher` pin that is behind, land the dependency fix as **its own PR
 before** cutting the release — do not fold it into the release commit.
 
 **Changelog cross-check (both directions):**
