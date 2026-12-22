@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.1] - 2026-12-22
+
+5.0.1 is a fix release for the server and the `task-orchestrator` plugin. It closes gaps in the acceptance gate, run seats,
+event streaming and the run and Ship tooling. No configuration or database change is needed.
+
+### Highlights
+
+- A parent with an acceptance gate is no longer closed by `start` while it still has open children.
+- A slow event-stream client keeps the newest events and is told once what it missed.
+- A scoped token finds its own work with find-and-claim, and an item dropped from a run frees its seat.
+- Run and Ship tooling stops treating partial reads and failed git commands as success.
+- High-stakes planning and review now default to Opus at high effort instead of Fable.
+
+### Added
+
+- **Docs: a technical field guide.** New pages cover the core skills, user journeys, the engineering plugin, decisions
+  and runs, and troubleshooting, linked from the website and the README.
+
+### Changed
+
+- **Plugin: high-stakes planning and review default to Opus at high effort.** The `planning-high-stakes` and
+  `review-high-stakes` classes in the dispatch policy named Fable; they now name Opus at `high`. Fable stays an allowed
+  model, and a project overlay can still select it.
+- **Plugin: version 5.0.1.** Carries the plugin fixes and the model default change above.
+
+### Fixed
+
+- **Plugin: `run-planner.mjs validate` reports a file it cannot read.** A missing arguments schema or an
+  unreadable `--snapshot` skipped that check and the plan passed.
+- **Server: a slow event-stream client no longer loses the newest events or misses the `sync.lost` for them.** When a
+  connection's queue overflows, `GET /api/v1/events` now sends one `sync.lost` (`queue_overflow`) where events are
+  missing, then the newest events in order. A long overflow used to deliver only markers, or nothing at all.
+- **Plugin: a declared step's `appliesTo` matches non-ASCII file names when an item ships.** Git's quoted
+  form of the name was compared with the glob.
+- **Plugin: a feature review waits for every child.** The run step read only the first page of a parent's
+  children, so with more than 50 of them an open child could be missed and the review started early.
+- **Server: `start` no longer closes a parent that has open children when its type has an acceptance gate.** Only `complete` was refused, while accepting and shipping an item both finish it with `start`. `cancel` is unaffected, and `items_read` `context` reports the hold as `blockedBy: open_children`.
+- **Server: removing or skipping an item in a run ends its seat.** The seat of an item dropped by
+  `runs_write` `update` `removeItems` or by the decision answer `skip_item` stayed active, so it used up a
+  `maxActiveSeats` slot and refused a `completed` close. It now ends `abandoned` and its claims are released.
+- **Plugin: Shipping no longer skips post-merge steps when the merge is not in the local clone.** A step limited to certain files was dropped, and the items were still marked shipped, because a failed `git diff` read as "no files changed". `step` now fetches the merge once, and holds the items with a message when git still cannot read it.
+- **Plugin: a worktree that cannot be created stops the run before it opens.** `step` noted a failed
+  `git worktree add` and opened the run anyway, so agents were sent to a folder that did not exist. It now names
+  the failure and waits for `recheck` or `stop`; a retry runs only the adds that failed.
+- **Server: A scoped token's find-and-claim no longer misses its own work.** `advance` `claim` with `select` applies the
+  token's scope before it ranks candidates, so an item in scope is found however many items outside it rank higher.
+  `reason` and the `excluded` counts now describe only items in scope; `outOfScope` counts every eligible item outside it.
+- **Plugin: a wave in new worktrees starts from the repository's default branch.** The planner looked up
+  `origin/main` only, so a repository with another default branch got no base commit.
+
 ## [5.0.0] - 2026-12-18
 
 5.0 is a major release. The server, the `task-orchestrator` plugin and the config format move together, so upgrade
