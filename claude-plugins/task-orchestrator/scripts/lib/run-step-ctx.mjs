@@ -94,9 +94,6 @@ export function firstError(ans) {
   return null
 }
 
-/** The saved-answer name of try `n` (from 0) at the plan's worktree `i`: a retry never reads an earlier failure. */
-export const worktreeAnswer = (i, n) => (n === 0 ? `plan/worktree-${i}` : `plan/worktree-${i}.r${n}`)
-
 /** The exit code of a saved helper or git answer: a failed action with nothing saved reads as {error}, never as exit 0. */
 export function exitOf(ans) {
   if (Number.isInteger(ans.exit)) return ans.exit

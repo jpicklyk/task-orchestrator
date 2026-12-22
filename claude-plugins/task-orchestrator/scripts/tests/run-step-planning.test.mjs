@@ -432,7 +432,8 @@ for (const root of ['trees', '../elsewhere/trees']) {
     assert.equal(r.code, 0, r.stderr)
     const add = (short) => p.all.find(addOf(short))
     assert.ok(add('bbbbbbbb').argv[4].includes(root), 'fixture: the worktree root is the one asked for')
-    assert.ok(r.out.actions.find((a) => a.kind === 'report').text.includes(`created and left in place: ${add('bbbbbbbb').argv[4]}`))
+    const report = r.out.actions.find((a) => a.kind === 'report').text
+    assert.ok(report.includes(`created and left in place: ${add('bbbbbbbb').argv[4]}`), report)
     broken = false
     const saveAs = add('aaaaaaaa').saveAs
     p.drive({ until: (b, q) => q.hasOpen() })
