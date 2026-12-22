@@ -21,7 +21,7 @@ import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/n
 import {
   invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, readJsonFile, PENDING, BAD, makeCtx, TokenLost, PLUGIN_ROOT, checkResults,
-  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps, worktreeAnswer, exitOf,
 } from './run-step-ctx.mjs'
 
 export const REQUEST_CONTRACT = 'run-wave/request-v1'
@@ -497,7 +497,17 @@ function stageCheckpoint(ctx) {
   return true
 }
 
-/** Step 4: a worktree add for each meta.worktreesToCreate path git does not list yet. */
+/** What git or the refusal said about a failed worktree add, on one line. */
+function gitFailure(ans) {
+  const err = isObj(ans.error) ? ans.error : {}
+  const said = [ans.stderr, ans.stdout, err.fix, err.message, err.code].find((t) => typeof t === 'string' && t.trim())
+  return said ? said.trim().replace(/\s+/g, ' ').slice(0, 300) : `exit ${exitOf(ans)}`
+}
+
+/**
+ * Step 4: a worktree add for each meta.worktreesToCreate path git does not list yet. A failed add stops the run
+ * before it opens; only the failed adds are tried again, and the worktrees already made stay.
+ */
 function stageWorktrees(ctx) {
   const P = ctx.pr
   if (P.worktreesDone) return true
@@ -506,10 +516,13 @@ function stageWorktrees(ctx) {
   const repo = (snap.git && snap.git.repoRoot) || '.'
   const listed = ctx.io.git(repo, ['worktree', 'list', '--porcelain'])
   const paths = String((listed && listed.stdout) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => normDir(l.slice(9).trim()).toLowerCase())
+  const tries = P.worktreeTries || (P.worktreeTries = {})
+  const made = []
+  const failed = []
   let waiting = false
   want.forEach((w, i) => {
     if (paths.includes(normDir(w.path).toLowerCase())) return
-    const path = ctx.file(`plan/worktree-${i}`)
+    const path = ctx.file(worktreeAnswer(i, tries[i] || 0))
     const ans = ctx.read(path)
     if (ans === undefined) {
       const argv = ['-C', repo, 'worktree', 'add', w.path]
@@ -517,9 +530,26 @@ function stageWorktrees(ctx) {
       if (w.base) argv.push(w.base)
       ctx.emit({ kind: 'git', argv, saveAs: path })
       waiting = true
-    } else if (Number.isInteger(ans.status) && ans.status !== 0) friction(ctx, `git worktree add ${w.path} exited ${ans.status}`)
+    } else if (exitOf(ans) === 0) made.push(w.path)
+    else failed.push({ i, text: `${w.path} (${gitFailure(ans)})` })
   })
   if (waiting) return false
+  if (failed.length > 0) {
+    const what = `git worktree add failed for ${failed.map((f) => f.text).join('; ')}${made.length > 0 ? `; created and left in place: ${made.join(', ')}` : ''}`
+    let word = 'stop'
+    if (ctx.executor.kind === 'user-session') {
+      const round = P.worktreeRound || 0
+      ctx.report(`plan/worktrees-failed-${round}`, 'notice', `run-wave: nothing was opened: ${what}. Fix the cause, then answer recheck to try the failed ones again, or stop.`)
+      const w = ctx.ask(`plan/worktrees-wait-${round}`, ['recheck', 'stop'])
+      if (w === PENDING) return false
+      word = w.word
+      P.worktreeRound = round + 1
+    }
+    // counted before a stop too: a later entry on this run folder tries again instead of reading the old failure
+    for (const f of failed) tries[f.i] = (tries[f.i] || 0) + 1
+    if (word === 'stop') return done(ctx, `run-wave: stopped at Step 4, nothing was opened: ${what}; fix the cause, then re-enter on this run folder`)
+    return stageWorktrees(ctx)
+  }
   P.worktreesDone = true
   return true
 }
@@ -1304,9 +1334,7 @@ function drive(env) {
       const path = ctx.file(name)
       const ans = ctx.read(path)
       if (ans !== undefined) {
-        // a failed action with nothing saved reads as {error}: a failed run, never exit 0
-        const exit = Number.isInteger(ans.exit) ? ans.exit : Number.isInteger(ans.status) ? ans.status : ans.ok === false || ans.error ? 1 : 0
-        return { ...ans, exit }
+        return { ...ans, exit: exitOf(ans) }
       }
       return ctx.emit({ kind: 'helper', script: HELPER, argv, saveAs: path })
     }

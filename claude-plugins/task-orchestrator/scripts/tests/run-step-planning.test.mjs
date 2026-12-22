@@ -448,6 +448,8 @@ for (const method of ['A', 'B']) {
     plain.drive({ until: (b) => b.some((a) => a.kind === kind) })
     const after = (q) => { const x = q.send(q.carry(q.res.out.actions)); assert.equal(x.code, 0, x.stderr); return x.out.actions.map((a) => a.kind) }
     assert.deepEqual(after(p), after(plain))
+    const kept = (q) => { const st = q.readState(); return [st.phase, st.taskId, st.wfRunId, Object.keys(st.stages || {}).sort()] }
+    assert.deepEqual(kept(p), kept(plain), 'the launch is recorded as in an uninterrupted run')
   })
 }
 

@@ -11,7 +11,7 @@
 import { advanceFollowUps } from '../run-exec-lib.mjs'
 import { worktreeKey, selectPostRunSteps } from './run-kernel.mjs'
 import {
-  PLUGIN_ROOT, PENDING, BAD, SHIP_DOC_CONTRACT, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
+  PLUGIN_ROOT, PENDING, BAD, SHIP_DOC_CONTRACT, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall, worktreeAnswer,
 } from './run-step-ctx.mjs'
 import { hasSeatLine } from '../../hooks/lib/parsed-formats.mjs'
 import { shipRefusal } from './run-step-ship-source.mjs'
@@ -346,7 +346,14 @@ function finishedItems(ctx, event, tag, set) {
  */
 function shippedRecord(ctx, set, finished) {
   const wanted = (ctx.doc.meta && ctx.doc.meta.worktreesToCreate) || []
-  const added = (path) => wanted.some((w, i) => worktreeKey(w.path) === worktreeKey(path) && (ctx.read(ctx.file(`plan/worktree-${i}`)) || {}).status === 0)
+  const succeeded = (i) => {
+    for (let n = 0; ; n += 1) {
+      const ans = ctx.read(ctx.file(worktreeAnswer(i, n)))
+      if (ans === undefined) return false
+      if (ans.status === 0) return true
+    }
+  }
+  const added = (path) => wanted.some((w, i) => worktreeKey(w.path) === worktreeKey(path) && succeeded(i))
   const shorts = new Set([...set.map((entry) => entry.item), ...finished].map((it) => it.short))
   const covered = ctx.plan.items.filter((it) => shorts.has(it.short))
   return {
