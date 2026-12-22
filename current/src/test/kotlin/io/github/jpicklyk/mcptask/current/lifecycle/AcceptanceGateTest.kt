@@ -715,10 +715,12 @@ class AcceptanceGateTest {
                 assertEquals("open_children", gate.str("blockedBy"), "$gate")
 
                 f.trigger(child, "cancel").okResult()
-                // the cascade already closed the accepted work parent; one in review waits for its own start
+                // the cascade closes the accepted work parent; one in review waits for its own start
                 if (parent.role == Role.REVIEW) {
                     assertEquals("terminal", f.trigger(parent, "start").okResult().str("newRole"))
                 }
+                val after = f.context(parent).getValue("item").jsonObject
+                assertEquals("terminal", after.str("role"), "$after")
             }
 
             val ungated = f.item("leaf", Role.WORK)
