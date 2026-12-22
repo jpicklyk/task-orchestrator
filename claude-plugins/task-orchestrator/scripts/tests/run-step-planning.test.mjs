@@ -444,6 +444,21 @@ for (const root of ['trees', '../elsewhere/trees']) {
   })
 }
 
+test('c5272162: a worktree that exists under a root written with .. is not added again', () => {
+  const dir = norm(mkdtempSync(join(tmpdir(), 'run-step-wt-')))
+  const repo = `${dir}/repo`
+  const base = gitFixed(repo, ['commit', '--allow-empty', '-q', '-m', 'base'])
+  gitFixed(repo, ['worktree', 'add', '-q', `${dir}/elsewhere/trees/scratch-a-bbbbbbbb`, '-b', 'fix/bbbbbbbb'])
+  const snap = (s) => { Object.assign(s.git, { repoRoot: repo, originMain: base }); s.profile = { ...(s.profile || {}), worktreeRoot: '../elsewhere/trees' } }
+  const p = new Plan({ ...GOOD(), git: () => ({ status: 0, stdout: '' }), snap })
+  const r = p.drive({ until: (b, q) => q.hasOpen() })
+  assert.equal(r.code, 0, r.stderr)
+  assert.equal(p.hasOpen(), true)
+  assert.equal(p.all.filter(addOf('aaaaaaaa')).length, 1, 'fixture: the missing worktree is added')
+  assert.equal(p.all.filter(addOf('bbbbbbbb')).length, 0)
+  rmSync(dir, { recursive: true, force: true })
+})
+
 test('c5272162: recheck retries only the failed add, as often as asked, and then opens', () => {
   let left = 2
   const p = new Plan({ ...GOOD(), waitText: () => 'recheck', git: (a) => (addOf('aaaaaaaa')(a) && left-- > 0 ? { status: 128, stdout: TAKEN } : { status: 0, stdout: '' }) })
