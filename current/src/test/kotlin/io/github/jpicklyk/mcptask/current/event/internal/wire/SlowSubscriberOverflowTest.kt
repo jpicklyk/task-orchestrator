@@ -132,6 +132,23 @@ class SlowSubscriberOverflowTest {
         }
 
     @Test
+    fun `when every marker meets a new overflow, each marker is still followed by a full queue of events`(): Unit =
+        runBlocking {
+            val flow = bus.connect(SUB, emptySet())
+            val bursts = mutableListOf(emitIds(QUEUE + 1))
+            val received = mutableListOf<ApiEvent>()
+            flow.collect { event ->
+                received += event
+                if (event.event == ApiEventType.SYNC_LOST) {
+                    // Ends on the third marker, so a delivery of markers alone fails the comparison instead of hanging.
+                    if (bursts.size < 3) bursts += emitIds(QUEUE + 1) else bus.unsubscribe(SUB)
+                }
+            }
+
+            assertEquals(bursts.flatMap { listOf(marker(it.first() - 1)) + rows(it.takeLast(QUEUE)) }, delivered(received))
+        }
+
+    @Test
     fun `events queued before unsubscribe drain, later ones do not arrive, and the flow ends`(): Unit =
         runBlocking {
             val flow = bus.connect(SUB, emptySet())
