@@ -89,6 +89,12 @@ internal fun evaluateNotes(
     return NoteEvaluation(missing, violations, missing.isNotEmpty() || independenceBlocks)
 }
 
+/** A user trigger, whatever its name, that takes the item to TERMINAL as finished; a `cancel` abandons it instead. */
+internal fun finishesItem(
+    trigger: Trigger,
+    target: Role?
+): Boolean = trigger is User && trigger != User.CANCEL && target == Role.TERMINAL
+
 /** The standard gates, in their mandated order (see [TransitionPolicy.DEFAULT_GATES]). */
 object StandardGates {
     /** User triggers only: a live claim held by a holder pair other than the caller's rejects. */
@@ -254,13 +260,13 @@ object StandardGates {
         }
 
     /**
-     * An explicit `complete` of a gated item is refused while a child is not terminal (decision 0012). The snapshot
-     * carries child counts for a `complete` only when the type is gated, so an ungated parent passes.
+     * A gated item is not finished ([finishesItem]) while a child is not terminal, by `start` or `complete` alike
+     * (decision 0029). The snapshot carries child counts for it only when the type is gated, so an ungated parent passes.
      */
     val OPEN_CHILDREN: TransitionGate =
         TransitionGate { input ->
             val children = input.snapshot.children
-            if (input.trigger == User.COMPLETE && children.terminal < children.total) {
+            if (finishesItem(input.trigger, input.target) && children.terminal < children.total) {
                 val item = input.snapshot.item
                 val open = children.total - children.terminal
                 Decision.Reject(

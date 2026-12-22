@@ -16,8 +16,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 
 /**
- * The wire name of the gate that rejected this decision (`"table"`, `"dependency"`, `"note"`, `"lease"`;
- * `"ownership"`, `"hold"` and `"open_children"` cannot occur for a preview); null for an [Decision.Allow] or
+ * The wire name of the gate that rejected this decision (`"table"`, `"open_children"`, `"dependency"`, `"note"`, `"lease"`;
+ * `"ownership"` and `"hold"` cannot occur for a preview); null for an [Decision.Allow] or
  * [Decision.NotApplicable].
  * Surfaced as `gateStatus.blockedBy`.
  */

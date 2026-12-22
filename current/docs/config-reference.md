@@ -138,7 +138,8 @@ flips (a flip recorded by an earlier server version carries no roles and is not 
 An item whose type has such an entry is also held to these rules (the `acceptanceGate` feature):
 
 - its own `cancel` withdraws its open and acknowledged decisions of the entries' classes; `reopen` withdraws nothing;
-- an explicit `complete` is refused while a child is not `terminal` (`gate_blocked`, violation `open-children`).
+- a `start` or `complete` that would take it to `terminal` is refused while a child is not `terminal` (`gate_blocked`,
+  violation `open-children`); `cancel` is not.
 
 A raise that would return an answer given before its item last left `terminal` is refused on any type
 ([`decisions_write`](api-reference.md#decisions_write)).
