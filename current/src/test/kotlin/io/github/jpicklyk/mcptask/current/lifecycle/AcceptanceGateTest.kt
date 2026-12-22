@@ -693,6 +693,51 @@ class AcceptanceGateTest {
         }
 
     @Test
+    fun `C6 start into terminal on a gated parent with an open child is refused`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so no cascade reaches it
+            for (parent in listOf(f.item("flow", Role.WORK), f.reviewItem())) {
+                f.decision(parent)
+                val child = f.item("leaf", Role.WORK, parent = parent)
+
+                val refused = f.trigger(parent, "start").errorAt(0)
+                assertEquals("gate_blocked", refused.str("code"), "$refused")
+                val violations =
+                    refused
+                        .getValue("detail")
+                        .jsonObject
+                        .getValue("violations")
+                        .jsonArray
+                assertEquals(listOf("open-children"), violations.map { it.jsonObject.str("gate") }, "$refused")
+                val gate = f.context(parent).getValue("gateStatus").jsonObject
+                assertEquals("false", gate.str("canAdvance"), "context agrees with advance: $gate")
+                assertEquals("open_children", gate.str("blockedBy"), "$gate")
+
+                f.trigger(child, "cancel").okResult()
+                // the cascade closes the accepted work parent; one in review waits for its own start
+                if (parent.role == Role.REVIEW) {
+                    assertEquals("terminal", f.trigger(parent, "start").okResult().str("newRole"))
+                }
+                val after = f.context(parent).getValue("item").jsonObject
+                assertEquals("terminal", after.str("role"), "$after")
+            }
+
+            val ungated = f.item("leaf", Role.WORK)
+            f.item("leaf", Role.WORK, parent = ungated)
+            assertEquals("terminal", f.trigger(ungated, "start").okResult().str("newRole"))
+        }
+
+    @Test
+    fun `C6 an open child does not hold a gated parent's start into review`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val parent = f.item("reviewed", Role.WORK)
+            f.item("leaf", Role.WORK, parent = parent)
+            assertEquals("review", f.trigger(parent, "start").okResult().str("newRole"))
+        }
+
+    @Test
     fun `C7 a raise that matches an answer from before the item last left terminal is refused`(): Unit =
         runBlocking {
             val f = fixture()
