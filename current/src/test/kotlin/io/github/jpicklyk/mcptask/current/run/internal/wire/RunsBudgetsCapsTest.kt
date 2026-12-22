@@ -473,6 +473,19 @@ class RunsBudgetsCapsTest {
         }
 
     @Test
+    fun `removing an item with no active seat ends no seat`(): Unit =
+        world { w ->
+            val run = w.open()
+            assertTrue(w.endSeat(w.assignOk(run, w.m1, "builder").token).ok())
+            val mark = w.rig.maxSeq()
+
+            assertTrue(remove(w, run, w.m1).ok())
+            assertTrue(remove(w, run, w.m2).ok())
+
+            assertEquals(listOf("run.updated", "run.updated"), eventTypesAfter(w, mark))
+        }
+
+    @Test
     fun `a refused update ends no seat`(): Unit =
         world { w ->
             val run = w.open()

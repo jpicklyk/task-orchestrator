@@ -248,8 +248,8 @@ class RunService(
 
     /**
      * Resumes run [runId] after its pause decision [decisionId] was answered (R27). [removeItem], when given, leaves the
-     * run (`skip_item`). Records `run.updated` when the membership changed, then `run.resumed`. Returns null and changes nothing unless the run is PAUSED by exactly [decisionId] (a
-     * decision whose run has since closed or resumed has nothing left to resume).
+     * run (`skip_item`) with its active seats. Records `seat.ended` per seat and `run.updated` when the membership changed,
+     * then `run.resumed`. Returns null and changes nothing unless the run is PAUSED by exactly [decisionId] (a decision whose run has since closed or resumed has nothing left to resume).
      */
     suspend fun resumeAfterDecision(
         runId: UUID,

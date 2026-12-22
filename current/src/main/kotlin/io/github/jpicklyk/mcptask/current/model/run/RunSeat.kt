@@ -18,7 +18,8 @@ enum class RunSeatStatus(
 }
 
 /**
- * How a seat assignment ended. [DONE], [FAILED] and [ABANDONED] are what a seat reports itself (`end_seat`);
+ * How a seat assignment ended. [DONE], [FAILED] and [ABANDONED] are what a seat reports itself (`end_seat`); the server
+ * also ends the seats of an item that leaves the run as [ABANDONED];
  * [SUPERSEDED] (a re-assignment of the same seat) and [RUN_CLOSED] (the run's close) are server-only.
  */
 enum class RunSeatOutcome(
