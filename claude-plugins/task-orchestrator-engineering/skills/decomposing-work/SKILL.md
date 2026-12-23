@@ -20,12 +20,13 @@ So the question "one pull request or several?" is the question "one story or sev
 - the changes serve different purposes, so judging one tells a reviewer nothing about the other;
 - the files that need judgement are more than one context can hold (when the project sets a file limit for one implementer's unit, use it; this skill adds no number);
 - a reviewer could not give the whole one verdict;
+- one change is risky enough to need its own check, or to be reverted without the rest;
 - a mechanical diff is large enough to bury a behaviour change for the reader of the pull request.
 
 **Make one story when**
 - one part cannot be green on the main line without the other;
 - they are several small changes to one area, such as fixes to one screen or module, that one reviewer can judge together;
-- the fixed cost of a story (planning, records, review, tests, a CI run) exceeds the work;
+- the fixed cost of a story (planning, records, review, tests, a CI run) exceeds the work, and a related story can take it in;
 - two parts would be built at once in the same files and neither can simply wait for the other.
 
 Size by judgement, not volume. A scripted move across many files is one story; a semantic change across a few files may be two. Being listed together, or found at the same time, does not make changes related.

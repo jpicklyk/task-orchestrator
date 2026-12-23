@@ -93,12 +93,14 @@ first dispatch:
 | Scope is clear, no user participation needed | **Autonomous** — agent handles the pipeline |
 | Unclear scope or ambiguous complexity | **Ask the user** |
 
-One item is one branch and one PR, and every standalone item pays for its own reviewer. So when
-processing multiple items, group the related ones (bugs in the same module, fixes that touch the
-same files) before work starts:
+One item is one branch and one PR, and a standalone bug fix or plugin change pays for its own
+reviewer as well. So when processing multiple items, group the related ones (bugs in the same
+module, fixes that touch the same files) before work starts:
 
 - **Small ones one reviewer can judge together** become one item: extend its queue note to cover
-  them and cancel the others, each with a transition `summary` that names it.
+  them, move their dependency edges to it, then cancel the others, each with a transition `summary`
+  that names it. A cancelled blocker counts as done, so an edge left behind releases its dependents
+  too early.
 - **A set too large for one item** goes under one `feature-implementation` parent, whose feature
   review covers its children. That review runs after their PRs merge, so a fix risky enough to need
   a check before it merges stays standalone and keeps its own reviewer.

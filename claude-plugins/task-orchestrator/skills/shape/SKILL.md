@@ -36,7 +36,7 @@ Search before drafting (`items_read` `search`), so work that exists is reshaped 
 
 ## 2. Size it
 
-One known change stays one item, and so do several small related changes, such as fixes to one screen, that can be checked together. Work with several results is divided: invoke `task-orchestrator:breakdown` with the Skill tool and follow it for what a child is, which `blocks` edges to add and where to record them. Related changes too large for one item are children of one parent; where the parent's schema has a review phase, its one review covers them all. Unrelated changes are separate items, not children of an invented parent.
+One known change stays one item, and so do several small related changes, such as fixes to one screen, that can be checked together; one risky enough to need its own check stays apart. Work with several results is divided: invoke `task-orchestrator:breakdown` with the Skill tool and follow it for what a child is, which `blocks` edges to add and where to record them. Related changes too large for one item are children of one parent; where the parent's schema has a review phase, its one review covers them all. Unrelated changes are separate items, not children of an invented parent.
 
 ## 3. Fill the notes the schema asks for
 
