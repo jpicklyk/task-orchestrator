@@ -32,5 +32,7 @@ Each step's detail is in the reference it links.
 10. **Ambiguities**: list each one raised, what was unclear and what each reading would require.
     [Blindness](references/blindness.md), "Ambiguity".
 
+The account is steps 5 to 10, and it is part of the work: passing tests without it are not a finished
+job. Write it in the project's record for it, or else in full in your final message, before you stop.
 An item left out of the account reads as not done. Use an explicit not-applicable marker with a
 reason for an item that genuinely does not apply, a scenario partition included.
