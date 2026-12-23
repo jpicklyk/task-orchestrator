@@ -42,7 +42,7 @@ work_item_schemas:
 
 ## `feature-task` (a story: queue + work, one seat)
 
-Schema for a story, a child work item of a feature. One seat, the implementer, builds it, writes and runs its tests, and reviews its own work against the story's acceptance criteria; the feature review checks the result. The acceptance criteria are an orchestrator note written when the feature is broken down, and their only home. A planner or a reviewer of the story's own is opt-in, through the `planned` and `story-review` traits (see Traits Example below), chosen at breakdown with a reason in the feature's `work-breakdown`. `session-tracking` and `delegation-metadata` come from `default_traits: [delegated, session-tracked]`, not an inline base note.
+Schema for a story, a child work item of a feature. One seat, the implementer, builds it, writes and runs its tests, and checks its own work against the story's acceptance criteria; the feature review checks the result. The acceptance criteria are an orchestrator note written when the feature is broken down, and their only home. A planner or a reviewer of the story's own is opt-in, through the `planned` and `story-review` traits (see Traits Example below), chosen at breakdown with a reason in the feature's `work-breakdown`. `session-tracking` and `delegation-metadata` come from `default_traits: [delegated, session-tracked]`, not an inline base note.
 
 ```yaml
   feature-task:
@@ -54,13 +54,13 @@ Schema for a story, a child work item of a feature. One seat, the implementer, b
         required: true
         seat: orchestrator
         description: "The story's acceptance criteria, numbered AC n, written when the feature is broken down."
-        guidance: "One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity. The implementer's `Tests:` lines and the feature review cite these numbers."
+        guidance: "One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity. Cite a requirement the request already states by its id or place instead of restating it, and write a criterion only for what it leaves open. Add no behaviour nobody asked for, and leave how it is tested to the builder. The implementer's `Tests:` lines and the feature review cite these numbers."
       - key: implementation-notes
         role: work
         required: true
         seat: implementer
-        description: "Context handoff - tests per acceptance criterion, the self-review, deviations and decisions that affect dependent work."
-        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Open with three lines: `Tests:` one entry per acceptance criterion, `AC n -> <test>` or `AC n -> not tested: <why>`; `Self-review: <small|medium|large> - <what it covered>`; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from acceptance-criteria (or from task-scope, on a story that carries planned) and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing applies, the whole body is the one line `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        description: "Context handoff - tests per acceptance criterion, deviations and decisions that affect dependent work."
+        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Open with two lines: `Tests:` one entry per acceptance criterion, `AC n -> <test>` or `AC n -> not tested: <why>`; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from acceptance-criteria (or from task-scope, on a story that carries planned) and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing applies, the whole body is the one line `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
 ```
 
 ## `bug-fix` (queue + work + review)
@@ -95,7 +95,7 @@ Root cause analysis before code, verification after.
 
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
 
-**Who writes the regression test.** The implementer, test first, as the schema above shows: the implementer writes a test that fails on the bug, then the fix, and the same test passing shows the fix works (`task-orchestrator-engineering:implementation-standards`, "On a bug fix, reproduce it in a test first"). The test needs the same context as the fix, so one agent writing both costs no extra seat and no hand-off. The implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
+**Who writes the regression test.** The implementer, test first, as the schema above shows: the implementer writes a test that fails on the bug, then the fix, and the same test passing shows the fix works (rule `seat-conduct`). The test needs the same context as the fix, so one agent writing both costs no extra seat and no hand-off. The implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
 
 A separate test author is opt-in, for a bug whose risk justifies tests written apart from the fix: add `needs-test-author` to the item's `traits` (or to `default_traits`). It adds a `test-plan` before work starts, a `test-manifest` at work and a `test-independence-audit` at review (see the Traits Example below), and a seat of its own only when the trait declares a `test-author` seat (`config-format.md`, Seats, Declaration form). That seat makes the schema seat-aware, so declare its planner, implementer and reviewer seats too and give every note a `seat`, as that Declaration form does. It costs a seat and three notes per bug; without the seat, the implementer fills all three notes.
 
@@ -110,7 +110,7 @@ A seat's `skills` and `rules` lists and its `model` and `effort` state everythin
           skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules],
           rules: [check-remote-first, planning-sweeps, review-cited-claims, seat-conduct] }
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator-engineering:implementation-standards],
+          skills: [],
           rules: [closure-notes, commit-message, seat-conduct] }
       - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
           skills: [task-orchestrator-engineering:review-method],
@@ -125,7 +125,7 @@ A seat's `skills` and `rules` lists and its `model` and `effort` state everythin
   feature-task:
     seats:
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review],
+          skills: [],
           rules: [closure-notes, commit-message, seat-conduct] }
 
 traits:
@@ -151,7 +151,7 @@ orchestrator:
   rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
 ```
 
-A story that one agent builds, tests and checks binds `task-orchestrator-engineering:self-review` on its implementer, as `feature-task` does here; its parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. A type with a reviewer of its own, such as `bug-fix`, leaves self-review out of its recommended list; a project may add it. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
+An implementer binds no generic method skill: the models build, test and check code without one, and the skill costs time and context on every build. Bind a skill there for what the model cannot know, such as the project's own standards. The parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
 
 Declaring seats makes the schema seat-aware: give every required note a `seat` (the base notes and the trait notes alike, `seat: orchestrator` for the orchestrator's records), or the run planner excludes the item for an unowned required note. A type that declares no seats is worked by the orchestrator inline and never planned into a run (`no declared seats`). The test author is an independent author because the trait's `test-manifest` note declares `independent_of: [implementer]` with `seat: test-author`, not because of its name.
 
@@ -350,11 +350,11 @@ work_item_schemas:
   feature-task:
     seats:
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review, ledger-standards],
+          skills: [ledger-standards],
           rules: [closure-notes, commit-message, seat-conduct] }
 ```
 
-The list is the seat's own binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator-engineering:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
+The list is the seat's own binding: a recommended skill, such as the reviewer's `task-orchestrator-engineering:review-method`, stays only by being listed, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
 
 **On a note.** A note's `skill:` binds the skill to whoever fills that note, here a review note added by a trait:
 

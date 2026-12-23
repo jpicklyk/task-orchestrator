@@ -7,9 +7,9 @@ user-invocable: false
 # Feature Review
 
 You review the merged result of a feature's stories, once, as a whole. A story that was built,
-tested and self-reviewed by its builder, with no independent check of its own, gets its first
-independent check here. `task-orchestrator-engineering:review-method` says how to judge a change and how to
-write findings and verdicts; this skill says what to check at feature level, in this order.
+tested and checked only by its builder gets its first independent check here.
+`task-orchestrator-engineering:review-method` says how to judge a change and how to write findings
+and verdicts; this skill says what to check at feature level, in this order.
 
 ## 1. The goal
 

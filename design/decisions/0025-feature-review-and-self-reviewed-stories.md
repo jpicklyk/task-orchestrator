@@ -8,6 +8,8 @@
 
 **Amended 2026-12-13:** a `feature-task` with no parent feature, sized above Direct, carries `story-review`, as a standalone `bug-fix` or `plugin-change` does. Why: no feature review covers it, so it reached `terminal` with no independent check; the model assumed every story sits under a feature.
 
+**Amended 2026-12-23:** the shipped templates and example schemas bind no generic method skill to an implementer seat, and `implementation-notes` no longer asks for a `Self-review:` line. The builder still tests and checks its own work, and the feature review stays the independent check. A project binds a skill there for what the model cannot know, such as its own standards. Parts of a feature that can only be built one after another are one story. Acceptance criteria cite the request and add nothing it does not ask for. Where the text below names the implementer's method skills or the self-review record, this amendment replaces it. Why: builds of the same application with and without the skills (PR for `4ee9efa3`).
+
 ## Decision
 
 **Stories.** A story (a child of a feature) is built by one agent by default. Its type declares one seat, the implementer, which writes the code and its tests, runs them, and reviews its own work against the story's acceptance criteria at a depth that fits the size of the change. The story has no review phase and no planner seat. Its acceptance criteria are an orchestrator note, `acceptance-criteria`, written when the feature is broken down; that note is their only home.
