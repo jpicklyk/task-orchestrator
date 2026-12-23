@@ -12,7 +12,9 @@ This skill is about code: how big each story of a change is, and in what order t
 
 A story is one implementer's unit, and it ships as its own pull request: one branch, one set of acceptance criteria, one review, one merge. A feature never has a pull request of its own.
 
-So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
+So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
+
+Start from one story and divide only for a reason below. Parts that would be built one after another in the same code are one story, a whole new application included, as long as one builder can hold it: the builder that keeps the whole in view works faster and misreads less than one that joins half way. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
 ## How big a story is
 
