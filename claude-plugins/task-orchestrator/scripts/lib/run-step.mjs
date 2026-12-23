@@ -53,7 +53,7 @@
 // - Item c6d76e29: an observation fix is seated by outcome.fixSeat (default implementer); once its answer is saved a
 //   decide of kind observation-fix {beyondFinding, reason?} (inputs carry diff, the git diff <base>..HEAD command
 //   restricted to the item's owned files) says whether the fix diff changes behaviour beyond the
-//   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations), false goes to
+//   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations and related fixes), false goes to
 //   dispositions. The dispositions' fixed ids accumulate across cycles.
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
 //   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for

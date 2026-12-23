@@ -394,7 +394,7 @@ test('AC7: reseat of a non-writing base has no commit sentence, a writing base k
   assert.equal(i.ok, true, JSON.stringify(i))
   assert.ok(line(i.prompt).includes('Commit your owned paths'), line(i.prompt))
   assert.ok(line(i.prompt).includes('never the whole tree.'))
-  assert.ok(line(i.prompt).endsWith('fix it too and report it.'))
+  assert.ok(line(i.prompt).endsWith('a test oracle or a design decision.'))
   assert.match(i.prompt, /^TRANSITIONS: .* from your seat on item aaaaaaaa: block, hold\./m)
   assert.deepEqual(keysOf(i.prompt).slice(0, 3), ['protocol.in-phase-seat', 'protocol.commit', 'closure-notes'])
   assert.deepEqual(keysOf(p.prompt)[0], 'protocol.read-only-agent')

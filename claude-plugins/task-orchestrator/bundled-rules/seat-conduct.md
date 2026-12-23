@@ -13,7 +13,7 @@ How a dispatched seat reports, tests its work, and leaves its working environmen
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
    also while you develop, unless the request states a larger size. Measure a speed requirement once, at the size the request states.
    While working, run only the tests your change affects, on your current code and with their output
-   unfiltered. At the end, run the full check your assignment names, else the full suite, once.
+   unfiltered. At the end, if you changed code, run the full check your assignment names, else the full suite, once.
 6. **Fix test failures together.** Take all the failures of a run and fix them in one pass. Rerun one
    that looks unrelated and check it once without your change, in a scratch copy. One that keeps failing
    with your change and passes without it is yours. Record any other that your change does not explain in

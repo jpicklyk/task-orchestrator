@@ -607,7 +607,7 @@ function fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIn
     ? ' Commit your owned paths as soon as each fix is done (git commit --only -- <paths>) and revert only your own paths, never the whole tree.'
     : ''
   const { clause, namedKeys, open } = rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
-  const relatedSentence = open ? ' A related bug in your owned paths: fix it too and report it.' : ''
+  const relatedSentence = open ? ' A related bug in your owned paths: fix it too and report it. Only report one elsewhere, or one whose fix changes scope, a test oracle or a design decision.' : ''
   return `\nFIX CYCLE A${cycle}: ${clause}${commitSentence}${relatedSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
 }
 

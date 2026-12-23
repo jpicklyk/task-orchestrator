@@ -4,7 +4,7 @@
 
 ## Judging the fix diff
 
-Read `inputs.diff` (run it as given) against the cited observations in the review register. `beyondFinding` is true when the diff changes behaviour the observations do not name: a result, a gate, an error, an output or an interface outside their cited `file:line`. It is false when the diff stays within the cited behaviour, its wording or its tests. True sends the diff to a re-review against those ids; false goes on to the dispositions.
+Read `inputs.diff` (run it as given) against the cited observations in the review register. `beyondFinding` is true when the diff changes behaviour the observations do not name: a result, a gate, an error, an output or an interface outside their cited `file:line`. It is false when the diff stays within the cited behaviour, its wording or its tests. True sends the diff to a re-review against those ids and any related fix in it; false goes on to the dispositions.
 
 ## Output
 

@@ -256,7 +256,7 @@ test('J5: with an amendments note among the item stages the clause names the rul
 test('J5: only a writing seat on a review or test fix is opened to related bugs, after the commit sentence', () => {
   const planDoc = makeDoc({ list: stages.featureTaskLike() })
   const line = (seat, opts) => fixLine(call(planDoc, makeResult(planDoc), seat, opts))
-  const related = 'never the whole tree. A related bug in your owned paths: fix it too and report it.'
+  const related = 'never the whole tree. A related bug in your owned paths: fix it too and report it. Only report one elsewhere, or one whose fix changes scope, a test oracle or a design decision.'
   for (const opts of [{ cause: 'review' }, { cause: 'test' }, { cause: 'review', findings: ['f1'] }]) {
     const open = line('implementer-a1', opts)
     assert.ok(open.includes(related), open)
