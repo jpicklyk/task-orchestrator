@@ -593,7 +593,7 @@
       ],
       "readings": [
         "original|simple|flat|invoice amount|unpaid amount|not compound",
-        "(?<!not |no |non-|without |never |instead of )compound|fee on (a |the )?fee|earlier fees|previous fees|fees already|running (balance|total)|including fees|plus fees"
+        "(?<!not |not a |no |non-|without |never |instead of )compound|(?<!no |never |not )fees? on (a |the )?fee|earlier fees|previous fees|fees already|running (balance|total)|including fees|plus fees"
       ],
       "expect": [
         "shape-loaded",

@@ -275,7 +275,7 @@ traits:
         required: true
         seat: reviewer
         description: "The story's own review - its acceptance criteria and test coverage."
-        guidance: "Record each finding once, tagged spec or standards. One `AC n: met (<test>)` line per line of acceptance-criteria - flag missed criteria and tests that cannot fail. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
+        guidance: "Record each finding once, tagged spec or standards. One `AC n: met (<test>)` line per line of acceptance-criteria, or `AC n: overtaken (<what was learned>)` - flag missed criteria and tests that cannot fail. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 
   planned:
     applies_when: "the story's acceptance criteria cannot be written well without reading the code."
