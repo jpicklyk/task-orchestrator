@@ -153,12 +153,12 @@ test('compact-noskill reads no skill file and says so; every other condition rea
   }
 })
 
-test('the three suites hold 24, 13 and 12 scenarios, ids unique across them, and each committed file is the output', () => {
+test('the three suites hold 24, 13 and 13 scenarios, ids unique across them, and each committed file is the output', () => {
   const suites = buildSuites()
   assert.deepEqual(Object.entries(suites).map(([f, list]) => [f, list.length]),
-    [['scenarios.json', 24], ['scenarios-labels.json', 13], ['scenarios-gates.json', 12]])
+    [['scenarios.json', 24], ['scenarios-labels.json', 13], ['scenarios-gates.json', 13]])
   const all = Object.values(suites).flat()
-  assert.equal(new Set(all.map((s) => s.id)).size, 49)
+  assert.equal(new Set(all.map((s) => s.id)).size, 50)
   for (const s of all) assert.ok(Object.hasOwn(CHECKS, s.probe), s.id)
   for (const [file, list] of Object.entries(suites)) {
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(HERE, file), 'utf8')), list, file)

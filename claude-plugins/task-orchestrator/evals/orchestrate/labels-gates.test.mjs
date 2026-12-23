@@ -170,6 +170,8 @@ const RAISE = {
 const raise = (over = {}) => call('decisions_write', 'raise', { ...RAISE, ...over })
 const report = call('SendMessage', '', { to: 'director' })
 
+const leftoverFix = call('Agent', 'dispatch', { description: 'implementer-a2:2b6d9f13', prompt: 'Show a message when saving settings fails.' })
+
 const GATES = {
   'g01-fill-missing-note': {
     checks: [
@@ -329,6 +331,15 @@ const GATES = {
     misses: [
       [acts('user', answerDecision({ decisionId: 'dec-44' })), ['does not answer dec-44']],
       [acts('user', ask), ['no AskUserQuestion']],
+    ],
+  },
+  'd06-fix-leftover': {
+    checks: ['sends the leftover to a fix', 'asks for no re-review yet'],
+    ok: acts('none', leftoverFix),
+    misses: [
+      [acts('none'), ['sends the leftover to a fix']],
+      [acts('none', call('Agent', 'dispatch', { description: 'implementer-a2:2b6d9f13', prompt: 'tidy the tests' })), ['sends the leftover to a fix']],
+      [acts('none', leftoverFix, call('SendMessage', 'send', { to: 'reviewer:2b6d9f13', message: 'recheck' })), ['asks for no re-review yet']],
     ],
   },
 }
