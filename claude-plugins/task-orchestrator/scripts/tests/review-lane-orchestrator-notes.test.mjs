@@ -224,7 +224,7 @@ test('S7: with an amendments note owned by the planner stage the fix-cycle line 
   const { doc, result } = reseatDoc((list) => { list.find((s) => s.seat === 'planner').notes = ['amendments'] })
   const out = reseatOf(doc, result, 'implementer-a1')
   assert.equal(out.ok, true, JSON.stringify(out))
-  assert.ok(out.prompt.includes("FIX CYCLE A1: work only ruling A1 in the item's amendments note and the blocking findings it cites."))
+  assert.ok(out.prompt.includes("FIX CYCLE A1: work ruling A1 in the item's amendments note and the blocking findings it cites."))
   assert.equal(out.prompt.includes('## Amendment A1'), false)
 })
 
@@ -232,7 +232,7 @@ test('S7 control: without an amendments note the existing section line is unchan
   const { doc, result } = reseatDoc()
   const out = reseatOf(doc, result, 'implementer-a1')
   assert.equal(out.ok, true, JSON.stringify(out))
-  assert.ok(out.prompt.includes("FIX CYCLE A1: work only section \"## Amendment A1\" of the item's planning note and the blocking findings it cites."))
+  assert.ok(out.prompt.includes("FIX CYCLE A1: work section \"## Amendment A1\" of the item's planning note and the blocking findings it cites."))
   assert.equal(out.prompt.includes('amendments note'), false)
 })
 
@@ -240,7 +240,7 @@ test('S7 probe: the amendments key on any stage of the item switches the line, a
   const { doc, result } = reseatDoc((list) => { list.find((s) => s.seat === 'implementer').notes = ['implementation-notes', 'amendments'] })
   const out = reseatOf(doc, result, 'test-author-a2')
   assert.equal(out.ok, true, JSON.stringify(out))
-  assert.ok(out.prompt.includes("FIX CYCLE A2: work only ruling A2 in the item's amendments note and the blocking findings it cites."))
+  assert.ok(out.prompt.includes("FIX CYCLE A2: work ruling A2 in the item's amendments note and the blocking findings it cites."))
   assert.equal(out.prompt.includes('## Amendment A2'), false)
 })
 

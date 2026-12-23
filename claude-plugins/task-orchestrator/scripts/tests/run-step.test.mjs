@@ -1274,10 +1274,10 @@ test('FC2: a mechanical review Fail reseats the fix seat on the open run, dispat
   assert.equal(fix.length, 1, 'one fresh implementer-a1 seat')
   const prompt = fix[0].agent.prompt
   assert.match(prompt, /FIX CYCLE A1/)
-  assert.ok(prompt.includes("work only findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
+  assert.ok(prompt.includes("work findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
   const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
   assert.equal(re.length, 1, 'one fresh reviewer-a1')
-  assert.ok(re[0].agent.prompt.includes('B1'), 'the re-review prompt carries the blocking finding')
+  assert.ok(re[0].agent.prompt.includes('against blocking findings B1, and any related fix in that diff.'), 'the re-review judges the blocking finding and related fixes')
   assert.equal(dispatches(ex, 'implementer-a2').length + dispatches(ex, 'reviewer-a2').length, 0, 'a Pass ends the cycles')
   const at = (a) => ex.all.indexOf(a)
   const firstOutcome = ex.all.indexOf(decidesOf(ex, 'review-outcome')[0])
@@ -2175,6 +2175,7 @@ test('OF-S5 (AC6): beyondFinding true seats reviewer-a1 with exactly one RE-REVI
   assert.ok(!lines[0].includes(ex.heads[1].slice(0, 8)), 'never the HEAD after the fix: ' + lines[0])
   assert.ok(lines[0].includes('fixed observations'), lines[0])
   assert.ok(lines[0].includes('O1'), lines[0])
+  assert.ok(lines[0].includes('and any related fix in that diff.'), lines[0])
   assert.equal(ex.readState().phase, 'closed')
 })
 

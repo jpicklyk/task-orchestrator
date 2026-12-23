@@ -91,7 +91,7 @@ test('S4: the three protocol rules keep the tool steps; entry-seat and in-phase-
 
 test('S5: the manifest lists seat-conduct and each protocol key as its base list plus the current hash', () => {
   const m = manifest()
-  assert.deepEqual(m[SC], ['7c0c5d2581d8e7f26239728dca8a94ff906e75dd391da5bd26ed36ca2d39d09f', 'bb9927c1d5a1683500e26d8c6be7eedcc5066b62b0b14e8873c100b492db2c98', sha(normalizeForFingerprint(raw(SC)))])
+  assert.deepEqual(m[SC], ['7c0c5d2581d8e7f26239728dca8a94ff906e75dd391da5bd26ed36ca2d39d09f', 'bb9927c1d5a1683500e26d8c6be7eedcc5066b62b0b14e8873c100b492db2c98', '2ac8c9402717557c85ab852a19375ce0dd130979fbff5ab69acc36cca25aeb0f', sha(normalizeForFingerprint(raw(SC)))])
   const base = {
     'protocol.entry-seat': ['e33f58134a752db93a3ae471168b323d7314e60c8a642c67538882ec82c29618', 10],
     'protocol.in-phase-seat': ['1249b67ebfa4822d362cde4de3c241cc9fe034e574f524c81e863809c1aa44c4', 8],

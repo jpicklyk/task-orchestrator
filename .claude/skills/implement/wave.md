@@ -234,7 +234,7 @@ a bound run: copy those two paragraphs from its output and never write the token
 |---------|--------|
 | **Pass** | Proceed to Step 6 |
 | **Pass with observations** | Proceed to Step 6; dispose observations per Dispositions at child close (`fixed` only under run-wave `post-run.md` Step 5 "Observation triage") |
-| **Fail — blocking issues** | Run the fix pass without asking: a fix seat scoped to the blocking findings (run-wave `post-run.md` Step 5 "Fix cycle after a Fail"), then the original reviewer re-checks the fix diff. Report to the user with the full findings only when the attempt cap stops the cycle or a fix needs a scope or design ruling. |
+| **Fail — blocking issues** | Run the fix pass without asking: a fix seat given the blocking findings (run-wave `post-run.md` Step 5 "Fix cycle after a Fail"), then the original reviewer re-checks the fix diff. Report to the user with the full findings only when the attempt cap stops the cycle or a fix needs a scope or design ruling. |
 
 A child's review failure does not stop its siblings' own PRs: continue them and report every
 failure together. Each failed child then blocks parent
@@ -245,8 +245,7 @@ A fix cycle on a run-wave item under `review: "handoff"` takes the still-open-ru
 **Dispositions at child close.** When a child's review returns Pass or Pass with observations,
 write the child's `orchestrator-confirmation` before advancing it, per its guidance and run-wave
 `post-run.md` Step 5 "Observation triage"; a `fixed` finding goes to one `implementer-a<n>` (or
-`test-author-a<n>`) seat rendered with `reseat --cause review --findings <ids>` and scoped to the
-finding ids.
+`test-author-a<n>`) seat rendered with `reseat --cause review --findings <ids>`.
 
 Review failures surface issues that may indicate systemic problems worth learning
 from. Automatically retrying hides these signals.

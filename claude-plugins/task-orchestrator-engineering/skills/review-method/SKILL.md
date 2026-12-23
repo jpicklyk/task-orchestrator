@@ -12,6 +12,7 @@ Review what the diff does, not what its description says. Report; change no code
 - **Judge the work against what was asked for** and what was learned while building it. A plan or a criterion can be wrong or overtaken: work that follows it into the wrong result is a finding, and a sound departure from it is not.
 - **Look for** each stated criterion and what it implies; then what the criteria never mention: errors, repeats, overlaps, edges, untrusted input, tests or documents the change leaves wrong, and code that repeats what exists or that nobody asked for.
 - **Report everything you find**, at every severity, low-confidence ones included. Withhold nothing as too minor.
+- **A blocking bug is rarely alone.** Before the verdict, look for the same kind of bug elsewhere in the change and report every place.
 - **Each finding:** axis (spec: does the right thing; standards: built well), `file:line`, what was expected and where that comes from, what was found, blocking or observation, and your confidence with what you did to check it.
 - **Blocking:** what was asked for not delivered, a criterion not met or a non-goal crossed without a good reason, wrong behaviour someone can reach, a hidden failure, or a breach of a mandatory project standard. Anything else is an observation.
 

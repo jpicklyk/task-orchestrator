@@ -234,9 +234,9 @@ const fixLine = (out) => out.prompt.slice(out.prompt.indexOf('\nFIX CYCLE'))
 test('J5: the five ruling clauses, in precedence order findings, carry-ins, breach, amendments note, section', () => {
   const planDoc = makeDoc({ list: stages.featureTaskLike() })
   const section = call(planDoc, makeResult(planDoc), 'implementer-a2', { cause: 'review' })
-  assert.ok(fixLine(section).startsWith('\nFIX CYCLE A2: work only section "## Amendment A2" of the item\'s planning note and the blocking findings it cites.'))
+  assert.ok(fixLine(section).startsWith('\nFIX CYCLE A2: work section "## Amendment A2" of the item\'s planning note and the blocking findings it cites.'))
   const findings = call(planDoc, makeResult(planDoc), 'implementer-a1', { cause: 'review', findings: ['f1', 'f2'] })
-  assert.ok(fixLine(findings).startsWith("\nFIX CYCLE A1: work only findings f1, f2 in the item's review register."))
+  assert.ok(fixLine(findings).startsWith("\nFIX CYCLE A1: work findings f1, f2 in the item's review register."))
   const breach = call(planDoc, makeResult(planDoc), 'implementer-a1', { cause: 'breach' })
   assert.ok(fixLine(breach).startsWith("\nFIX CYCLE A1: redo the implementer seat's work from the item's notes; this seat replaces one that breached."))
   const carry = call(planDoc, makeResult(planDoc), 'planner-a1', { cause: 'carry-in', carryIns: ['carry-in-k'] })
@@ -248,9 +248,26 @@ test('J5: with an amendments note among the item stages the clause names the rul
   list[0].notes = ['amendments']
   const doc = makeDoc({ list })
   const out = call(doc, makeResult(doc), 'implementer-a1', { cause: 'review' })
-  assert.ok(fixLine(out).startsWith("\nFIX CYCLE A1: work only ruling A1 in the item's amendments note and the blocking findings it cites."), fixLine(out))
+  assert.ok(fixLine(out).startsWith("\nFIX CYCLE A1: work ruling A1 in the item's amendments note and the blocking findings it cites."), fixLine(out))
   const carry = call(doc, makeResult(doc), 'planner-a1', { cause: 'carry-in', carryIns: ['carry-in-k'] })
   assert.ok(fixLine(carry).includes("write ruling A1 in the item's amendments note for carry-in notes carry-in-k, and work only that ruling. Put the carry-in dispositions in that ruling, never in the frozen planning note."))
+})
+
+test('J5: only a writing seat on a review or test fix is opened to related bugs, after the commit sentence', () => {
+  const planDoc = makeDoc({ list: stages.featureTaskLike() })
+  const line = (seat, opts) => fixLine(call(planDoc, makeResult(planDoc), seat, opts))
+  const related = 'never the whole tree. A related bug in your owned paths: fix it too and report it. Only report one elsewhere, or one whose fix changes scope, a test oracle or a design decision.'
+  for (const opts of [{ cause: 'review' }, { cause: 'test' }, { cause: 'review', findings: ['f1'] }]) {
+    const open = line('implementer-a1', opts)
+    assert.ok(open.includes(related), open)
+    assert.equal(open.includes('work only'), false, open)
+  }
+  const late = line('implementer-a1', { cause: 'carry-in' })
+  assert.ok(late.startsWith('\nFIX CYCLE A1: work only section'), late)
+  for (const kept of [late, line('planner-a1', { cause: 'review' }), line('implementer-a1', { cause: 'breach' })]) {
+    assert.equal(kept.includes('A related bug'), false, kept)
+  }
+  assert.ok(line('planner-a1', { cause: 'review' }).startsWith('\nFIX CYCLE A1: work only section'))
 })
 
 test('J5: the dispositions sentence is absent when the base stage owns the dispositions note', () => {

@@ -19,6 +19,7 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Use its term; never use a word a
 
 ## Traps on any change
 
+- Run only the tests your change affects; the full suites, Node and Gradle, run in the pull request's CI.
 - Never pipe `./gradlew` output to `tail`: run it directly and read the full output.
 - Compiler warnings fail the build, main and test alike (`allWarningsAsErrors` in `current/build.gradle.kts`): fix the warning, or silence it at its site with a one-line reason.
 - Name Node test commands by file path or glob (`node --test path/to/*.test.mjs`), never by directory: Node 22 on Windows reads a directory argument as a module and fails.

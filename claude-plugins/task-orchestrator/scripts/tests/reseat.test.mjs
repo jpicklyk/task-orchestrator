@@ -161,7 +161,7 @@ test('S1: reseat implementer-a1 renders an in-phase fix-cycle prompt with the -a
   assert.ok(p.includes('--trailer "Seat: implementer-a1"'), 'commit trailer')
   assert.ok(p.includes('with trailer "Seat: implementer-a1"'), 'RERUN CHECK trailer')
   assert.ok(
-    p.includes('FIX CYCLE A1: work only section "## Amendment A1" of the item\'s planning note and the blocking findings it cites.'),
+    p.includes('FIX CYCLE A1: work section "## Amendment A1" of the item\'s planning note and the blocking findings it cites.'),
     'fix-cycle line'
   )
   assert.equal(p.includes('ENTRY:'), false, 'no ENTRY block for an out-of-run in-phase seat')
@@ -179,7 +179,7 @@ test('S1: the cycle number is parsed as a number (a2, a12) and drives the amendm
     assert.equal(out.ok, true, JSON.stringify(out))
     assert.equal(out.cycle, n)
     assert.equal(out.seat, seat)
-    assert.ok(out.prompt.includes(`FIX CYCLE A${n}: work only section "## Amendment A${n}"`), seat)
+    assert.ok(out.prompt.includes(`FIX CYCLE A${n}: work section "## Amendment A${n}"`), seat)
     assert.ok(out.prompt.includes(`Seat: ${seat}`), seat)
   }
 })
@@ -950,7 +950,7 @@ test('d0c4f620: a base owning neither note (planner, implementer with no notes) 
     assert.equal(out.ok, true, JSON.stringify(out))
     assert.equal(out.prompt.includes('Rewrite '), false, seat)
     // a non-writing base (planner) gets the ruling clause alone; a writing base keeps the commit sentence
-    assert.ok(fixCycleLine(out.prompt).endsWith(seat === 'planner-a1' ? 'cites.' : 'never the whole tree.'), seat)
+    assert.ok(fixCycleLine(out.prompt).endsWith(seat === 'planner-a1' ? 'cites.' : 'a test oracle or a design decision.'), seat)
   }
 })
 
@@ -978,7 +978,7 @@ test('#720 R1: a findings reseat names the ids without calling them blocking', (
   const out = callReseat(realCore(), doc, makeResult(doc), SHORT, 'implementer-a1', { pre: C2, findings: ['O2'] })
   assert.equal(out.ok, true, JSON.stringify(out))
   const line = fixCycleLine(out.prompt)
-  assert.ok(line.startsWith("FIX CYCLE A1: work only findings O2 in the item's review register."), line)
+  assert.ok(line.startsWith("FIX CYCLE A1: work findings O2 in the item's review register."), line)
   assert.equal(/blocking/i.test(line), false, line)
 })
 

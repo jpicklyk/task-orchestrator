@@ -232,7 +232,7 @@ function reviewItem(ctx, item, reviewWave) {
       if (k > 0) {
         const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
         const target = reviewedFixed ? `fixed observations ${reviewedFixed.join(', ')}` : `blocking findings ${(it.blocking || []).join(', ')}`
-        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against ${target}.`
+        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against ${target}, and any related fix in that diff.`
       }
       recordReviewedSha(ctx, item, k)
       const reviewCall = reviewerDispatch(ctx, item, label, prompt)
