@@ -138,5 +138,11 @@ is new: a lone fixer reports a user-facing bug it left.
 | `d06-fix-leftover`, runs that send the leftover to a fix first | 0/5 | 4/5 | 1/1 | 1/1 |
 
 The briefs in `s07` and `p2` held the fixer to its own files in 12 of 12 old answers and 0 of 12 new ones. Old Sonnet
-resumed the reviewer and tracked the bug as a new item. The one new Sonnet miss asked the user first, taking the
+resumed the reviewer and tracked the bug as a new item.
+The second `d06` check was relaxed after the first answers were read, from no re-review call to none before the fix.
+No cell has a leftover that should stay unfixed, or writers side by side. The one new Sonnet miss asked the user first, taking the
 shared layout change as wider scope.
+
+The review then narrowed the own-files case to "When others are writing in the same worktree". The fix cells were run
+again on that final text: every check passed for both models, and Sonnet sent the `d06` leftover to a fix in 4 of 5
+runs. In `s07` and `p2` the briefs now name the own-files limit with that condition (11 of 12).
