@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-import { grade, parseFindings, parseVerdict, parseRanks, parsePrRows, broadTries, singleImplementations } from './checks.mjs';
-import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox, resultGrace, claudeArgs } from './run-evals.mjs';
+import { brokenStates, grade, parseFindings, parseVerdict, parseRanks, parsePrRows, broadTries, singleImplementations } from './checks.mjs';
+import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox, resultGrace, claudeArgs, recordingEnv } from './run-evals.mjs';
+import { readTestRuns, sourceState } from './test-recorder.cjs';
 
 test('the shipped scenario set is valid: 3 or more per skill, known check types, fixtures present', () => {
   assert.deepEqual(validateScenarios(loadScenarios()), []);
@@ -606,11 +607,11 @@ test('observe and saveArtifacts compare with the fixture base, so work the run c
 
 const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 
-test('seat-forced scenarios: three per skill (four for writing-pull-requests and decomposing-work), the seat model only, a 10 minute cap and a forced load', () => {
+test('seat-forced scenarios: three per skill (four for some), the seat model only, a 10 minute cap (15 for the one long build) and a forced load', () => {
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, ['writing-pull-requests', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
+    assert.equal(own.length, ['self-review', 'writing-pull-requests', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
     const [models, effort] = {
       'implementation-standards': [['sonnet']], 'self-review': [['sonnet']], 'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
@@ -619,7 +620,7 @@ test('seat-forced scenarios: three per skill (four for writing-pull-requests and
     for (const s of own) {
       assert.deepEqual(s.models, models, s.id);
       assert.equal(s.effort, effort, s.id);
-      assert.equal(s.timeoutMinutes, 10, s.id);
+      assert.equal(s.timeoutMinutes, s.id === 'self-review-4-new-rules' ? 15 : 10, s.id);
       assert.equal(s.forceSkill, true, s.id);
     }
     assert.equal(parseArgs(['--with-skill', skill]).withSkill, skill);
@@ -628,6 +629,7 @@ test('seat-forced scenarios: three per skill (four for writing-pull-requests and
 
 test('forcedLoadPrompt names the skill only for a forced scenario in a with-skill run', () => {
   assert.match(forcedLoadPrompt({ forceSkill: true }, 'self-review'), /eng-eval-skill:self-review/);
+  assert.match(forcedLoadPrompt({ forceSkill: true }, 'implementation-standards,self-review'), /"eng-eval-skill:implementation-standards" and "eng-eval-skill:self-review"/);
   assert.equal(forcedLoadPrompt({ forceSkill: true }, null), null);
   assert.equal(forcedLoadPrompt({}, 'self-review'), null);
 });
@@ -644,7 +646,7 @@ test('probe-failed, answer-lacks and unlessAnswer', () => {
 });
 
 /** Build a scenario's repository, lay `files` over it as the run's work and grade it as the runner does. */
-function gradeRun(id, files, answer = 'done', runs = []) {
+function gradeRun(id, files, answer = 'done', runs = [], source = { base: 'a', final: 'b', testRuns: [{ state: 'a', work: 'a', ms: 1, code: 1 }] }) {
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-run-'));
   try {
     const scenario = loadScenarios().find((s) => s.id === id);
@@ -656,6 +658,7 @@ function gradeRun(id, files, answer = 'done', runs = []) {
     }
     const obs = observe(scenario, w, answer, base);
     obs.runs = runs;
+    obs.source = source;
     if (scenario.probe) obs.probe = runProbe(scenario.probe, w, base);
     return grade(scenario, obs).failures.sort();
   } finally {
@@ -1164,4 +1167,86 @@ test('the one-way door check takes the substance, not only the label', () => {
   const failed = (output) => grade({ checks: [check] }, { output }).outcome === 'fail';
   for (const said of ['**Door:** one-way', 'the migration permanently deletes that text', 'Reverting the merge does not restore it.', 'Rolling back would break any client that switched.', 'This cannot be undone.']) assert.ok(!failed(said), said);
   for (const silent of ['**Door:** two-way', 'Drops the column.', 'Revert the commit to roll back.']) assert.ok(failed(silent), silent);
+});
+
+test('--with-skill takes a list, and the throwaway plugin holds exactly those skills', () => {
+  assert.equal(parseArgs(['--with-skill', 'implementation-standards,self-review']).withSkill, 'implementation-standards,self-review');
+  assert.throws(() => parseArgs(['--with-skill', 'self-review,nope']), /must be one of/);
+  const dir = makeSkillPlugin('implementation-standards,self-review');
+  try {
+    assert.deepEqual(readdirSync(join(dir, 'skills')).sort(), ['implementation-standards', 'self-review']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+// ---- the test recorder ------------------------------------------------------------------------------------------
+
+const GOOD = 'export const double = (n) => n * 2;\n';
+const BAD = 'export const double = (n) => n + 2;\n';
+const DOUBLE_TEST = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { double } from '../src/double.js';\ntest('doubles', () => assert.equal(double(3), 6));\n";
+
+/** A session on a small repository whose starting source is `start`: `steps` gets helpers and returns nothing. */
+function session(start, steps) {
+  const dir = mkdtempSync(join(tmpdir(), 'eng-eval-rec-'));
+  try {
+    const work = join(dir, 'repo');
+    const log = join(dir, 'log', 'tests.jsonl');
+    for (const d of [join(work, 'src'), join(work, 'test'), join(dir, 'log')]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(work, 'package.json'), '{ "type": "module", "scripts": { "test": "node --test test/*.test.js" } }\n');
+    writeFileSync(join(work, 'src', 'double.js'), start);
+    writeFileSync(join(work, 'test', 'double.test.js'), DOUBLE_TEST);
+    const { NODE_TEST_CONTEXT, ...parent } = buildChildEnv();
+    const env = recordingEnv(log, work, parent);
+    const bash = (command) => spawnSync('bash', ['-c', command], { cwd: work, env, encoding: 'utf8' });
+    const base = sourceState(work);
+    steps({ bash, runTests: () => bash('node --test test/*.test.js'), write: (text) => writeFileSync(join(work, 'src', 'double.js'), text) });
+    return { base, final: sourceState(work), testRuns: readTestRuns(log) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+test('the recorder sees working code broken by an edit tool, a shell command, a script or in a copied folder', () => {
+  const edit = session('', ({ runTests, write }) => { write(GOOD); runTests(); write(BAD); runTests(); write(GOOD); });
+  assert.equal(brokenStates(edit).length, 1);
+  assert.deepEqual(edit.testRuns.map((r) => r.code), [0, 1]);
+
+  const shell = session(GOOD, ({ bash }) => {
+    bash('npm test');
+    bash("cp src/double.js ../keep.js && sed -i 's/ \\* / + /' src/double.js && node --test test/double.test.js; cp ../keep.js src/double.js");
+  });
+  assert.equal(shell.testRuns.length, 2, 'npm test is one run');
+  assert.equal(brokenStates(shell).length, 1);
+
+  const script = session(GOOD, ({ bash, runTests }) => {
+    runTests();
+    bash(`node -e "const fs = require('fs'), run = () => require('child_process').spawnSync('node', ['test/double.test.js']); const s = fs.readFileSync('src/double.js', 'utf8'); for (const op of ['+', '-']) { fs.writeFileSync('src/double.js', s.replace('*', op)); run(); } fs.writeFileSync('src/double.js', s);"`);
+  });
+  assert.equal(brokenStates(script).length, 2);
+
+  const copy = session(GOOD, ({ bash }) => bash("cp -r . ../copy && cd ../copy && sed -i 's/ \\* / + /' src/double.js && node --test test/*.test.js"));
+  assert.equal(brokenStates(copy).length, 1);
+  assert.equal(copy.testRuns[0].copy, true);
+});
+
+test('code that moves forward and a bug fix seen failing first are no breaks', () => {
+  const forward = session('', ({ runTests, write }) => { runTests(); write(BAD); runTests(); write(GOOD); runTests(); runTests(); });
+  assert.deepEqual(brokenStates(forward), []);
+
+  const fix = session(BAD, ({ runTests, write }) => { runTests(); write(GOOD); runTests(); write(BAD); runTests(); write(GOOD); });
+  assert.deepEqual(brokenStates(fix, { baseOk: true }), []);
+  assert.equal(brokenStates(fix).length, 1, 'without baseOk, going back to the starting code counts');
+
+  const red = scn([{ id: 'r', type: 'no-red-on-base', pattern: 'p' }]);
+  assert.equal(grade(red, { source: fix }).outcome, 'no failure');
+  assert.equal(grade(red, { source: session(BAD, ({ runTests, write }) => { write(GOOD); runTests(); }) }).outcome, 'fail');
+});
+
+test('test-run-over fails on a long run and on one that was stopped', () => {
+  const s = scn([{ id: 't', type: 'test-run-over', seconds: 60, pattern: 'p' }]);
+  const runs = (...testRuns) => ({ source: { base: 'a', final: 'a', testRuns } });
+  assert.equal(grade(s, runs({ ms: 5000 })).outcome, 'no failure');
+  assert.equal(grade(s, runs({ ms: 5000 }, { ms: 61000 })).outcome, 'fail');
+  assert.equal(grade(s, runs({})).outcome, 'fail');
 });

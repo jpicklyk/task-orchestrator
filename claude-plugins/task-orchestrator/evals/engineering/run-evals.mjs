@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // run-evals.mjs -- scenario evals for the engineering skills. Dev tooling: see README.md (safety, cost, rerun).
 //
-//   node run-evals.mjs [--scenario <id>]... [--model <alias>]... [--with-skill <name> | --plugin-dir <path>]
+//   node run-evals.mjs [--scenario <id>]... [--model <alias>]... [--with-skill <name>[,<name>] | --plugin-dir <path>]
 //                      [--label <text>] [--run-id <id>] [--check] [--list] [--record] [--collect <run-id>] [--expect-pass]
 //
 // --check        validate the scenario files and fixtures only (no model, zero tokens); exit 0, or 2 when one is bad
@@ -10,7 +10,7 @@
 // --model        run on this model alias instead of the scenario's own list (repeatable)
 // --with-skill   a rerun WITH one skill: a throwaway plugin that holds only skills/<name> of the plugin that has it, so nothing
 //                else (other skills, hooks, agents) loads. Without --with-skill and --plugin-dir every skill is
-//                disabled: that is the baseline.
+//                disabled: that is the baseline. A comma-separated list loads the skills a seat loads together.
 // --plugin-dir   load a whole plugin folder (every skill and hook in it); not a one-skill rerun, see README.md
 // --label        free text stored in the results row's mode column (default: "baseline", "with <skill>" or "with <plugin-dir>")
 // --run-id       the folder under runs/ that holds every run's graded artifacts (default: the UTC minute)
@@ -32,6 +32,7 @@ import { dirname, join, resolve, delimiter, relative, basename } from 'node:path
 import { fileURLToPath } from 'node:url';
 
 import { CHECK_IDS, REGEX_FIELDS, grade } from './checks.mjs';
+import { readTestRuns, sourceState } from './test-recorder.cjs';
 
 const PARENT_ENV = { ...process.env };
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,7 @@ const pluginOfSkill = (name) => SKILL_PLUGINS.find((root) => existsSync(join(roo
 const KINDS = ['build', 'review', 'audit', 'plan', 'write'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const PROBES = join(HERE, 'probes');
-const PROBE_TIMEOUT_MS = 4 * 60 * 1000;
+const PROBE_TIMEOUT_MS = 8 * 60 * 1000;
 
 // ---- arguments --------------------------------------------------------------------------------------------------
 
@@ -80,8 +81,8 @@ export function parseArgs(argv) {
     } else throw new Error(`unknown argument ${f}`);
   }
   if (a.pluginDir && a.withSkill) throw new Error('--plugin-dir and --with-skill are exclusive');
-  if (a.withSkill && !(SKILLS.includes(a.withSkill) && pluginOfSkill(a.withSkill))) {
-    throw new Error(`--with-skill must be one of ${SKILLS.filter((n) => pluginOfSkill(n)).join(', ')}`);
+  if (a.withSkill && !a.withSkill.split(',').every((n) => SKILLS.includes(n) && pluginOfSkill(n))) {
+    throw new Error(`--with-skill must be one of ${SKILLS.filter((n) => pluginOfSkill(n)).join(', ')}, or a comma-separated list of them`);
   }
   if (a.runId && !/^[\w.-]+$/.test(a.runId)) throw new Error('--run-id may hold letters, digits, dot, underscore and hyphen only');
   if (a.collect && !/^[\w.-]+$/.test(a.collect)) throw new Error('--collect needs a run id of letters, digits, dot, underscore and hyphen');
@@ -128,6 +129,7 @@ export function validateScenarios(list, fixturesDir = FIXTURES) {
     if (s.fixture && !existsSync(join(fixturesDir, s.fixture))) problems.push(`${at}: fixture ${s.fixture} does not exist`);
     if (!Array.isArray(s.checks) || (s.grading === 'auto' && s.checks.length === 0)) problems.push(`${at}: an auto scenario needs checks`);
     if (s.probe && !existsSync(join(PROBES, `${s.probe}.mjs`))) problems.push(`${at}: probe ${s.probe} does not exist`);
+    if (s.allow && !s.allow.every((t) => /^Bash\([\w-]+:\*\)$/.test(t))) problems.push(`${at}: allow must list Bash(<command>:*) rules`);
     const checkIds = new Set();
     for (const c of s.checks || []) {
       if (!CHECK_IDS.includes(c.type)) problems.push(`${at}: unknown check type ${c.type}`);
@@ -135,6 +137,7 @@ export function validateScenarios(list, fixturesDir = FIXTURES) {
       checkIds.add(c.id);
       if (!c.pattern) problems.push(`${at}: check ${c.id} names no pattern`);
       if (c.type === 'probe-failed' && (!c.key || !s.probe)) problems.push(`${at}: check ${c.id} needs a key and the scenario a probe`);
+      if (c.type === 'test-run-over' && !(c.seconds > 0)) problems.push(`${at}: check ${c.id} needs seconds`);
       for (const k of [...REGEX_FIELDS, 'path', 'unlessAnswer']) if (c[k]) { try { new RegExp(c[k], 'i'); } catch { problems.push(`${at}: check ${c.id} has a bad ${k}`); } }
     }
   }
@@ -194,14 +197,17 @@ export function preflightEnv(env) {
   return problems;
 }
 
-/** A throwaway plugin that holds exactly one skill of a skill plugin, so a rerun loads that skill and nothing else. */
-export function makeSkillPlugin(skill, root = tmpdir(), pluginRoot = pluginOfSkill(skill) ?? PLUGIN) {
-  const src = join(pluginRoot, 'skills', skill);
-  if (!existsSync(join(src, 'SKILL.md'))) throw new Error(`skills/${skill}/SKILL.md does not exist in a skill plugin yet: nothing to rerun with`);
+/** A throwaway plugin that holds exactly the named skill (or comma-separated skills), so a rerun loads nothing else. */
+export function makeSkillPlugin(skill, root = tmpdir(), pluginRoot = null) {
+  const sources = skill.split(',').map((name) => {
+    const src = join(pluginRoot ?? pluginOfSkill(name) ?? PLUGIN, 'skills', name);
+    if (!existsSync(join(src, 'SKILL.md'))) throw new Error(`skills/${name}/SKILL.md does not exist in a skill plugin yet: nothing to rerun with`);
+    return { name, src };
+  });
   const dir = mkdtempSync(join(root, 'eng-eval-skill-'));
   mkdirSync(join(dir, '.claude-plugin'), { recursive: true });
   writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: 'eng-eval-skill', version: '0.0.0', description: `only the ${skill} skill`, skills: './skills' }, null, 2)}\n`);
-  cpSync(src, join(dir, 'skills', skill), { recursive: true });
+  for (const { name, src } of sources) cpSync(src, join(dir, 'skills', name), { recursive: true });
   return dir;
 }
 
@@ -210,6 +216,12 @@ export function checkoutLabel(head, porcelain) {
   const ignored = /^claude-plugins\/task-orchestrator\/evals\/engineering\/(runs\/|results\.md$)/;
   const dirty = String(porcelain).split(/\r?\n/).filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((p) => !ignored.test(p));
   return `${head}${dirty.length ? '+dirty' : ''}`;
+}
+
+/** The child environment with the test recorder preloaded into every node process of the session. */
+export function recordingEnv(log, work, env = buildChildEnv()) {
+  const preload = `--require "${join(HERE, 'test-recorder.cjs').replace(/\\/g, '/')}"`;
+  return { ...env, NODE_OPTIONS: [env.NODE_OPTIONS, preload].filter(Boolean).join(' '), ENG_EVAL_TEST_LOG: log, ENG_EVAL_WORK: work };
 }
 
 function git(cwd, args, extra = {}) {
@@ -404,7 +416,9 @@ export function parseStream(stdout, pluginDir = null) {
  */
 export function forcedLoadPrompt(scenario, withSkill) {
   if (!withSkill || !scenario.forceSkill) return null;
-  return `Invoke the skill "eng-eval-skill:${withSkill}" with the Skill tool before your first file edit or shell write, and follow it.`;
+  const names = withSkill.split(',').map((name) => `"eng-eval-skill:${name}"`);
+  const [what, it] = names.length === 1 ? ['skill', 'it'] : ['skills', 'them'];
+  return `Invoke the ${what} ${names.join(' and ')} with the Skill tool before your first file edit or shell write, and follow ${it}.`;
 }
 
 /**
@@ -458,7 +472,7 @@ export function resultGrace(settle, ms = 60 * 1000) {
 /** The `claude` arguments of one run. No MCP server of the user's or the repository's is loaded. */
 export function claudeArgs(scenario, model, pluginDir = null, withSkill = null) {
   const args = ['-p', scenario.prompt, '--model', model, '--setting-sources', 'project', '--strict-mcp-config', '--permission-mode', 'acceptEdits',
-    '--max-turns', String(scenario.maxTurns ?? (scenario.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS)), '--allowedTools', ...ALLOWED, ...(scenario.snapshot ? ['Bash(uniq:*)'] : []), '--disallowedTools', ...DENIED, '--output-format', 'stream-json', '--verbose'];
+    '--max-turns', String(scenario.maxTurns ?? (scenario.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS)), '--allowedTools', ...ALLOWED, ...(scenario.allow || []), ...(scenario.snapshot ? ['Bash(uniq:*)'] : []), '--disallowedTools', ...DENIED, '--output-format', 'stream-json', '--verbose'];
   if (pluginDir) args.push('--plugin-dir', pluginDir);
   else args.push('--disable-slash-commands');
   const forced = forcedLoadPrompt(scenario, withSkill);
@@ -467,13 +481,13 @@ export function claudeArgs(scenario, model, pluginDir = null, withSkill = null) 
   return args;
 }
 
-async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
+async function runClaude(scenario, model, work, pluginDir, withSkill = null, env = buildChildEnv()) {
   const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
   if (!claude) throw new Error('claude is not on PATH');
   const args = claudeArgs(scenario, model, pluginDir, withSkill);
   const started = Date.now();
   return new Promise((done) => {
-    const child = spawn(claude, args, { cwd: work, env: buildChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(claude, args, { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -532,13 +546,16 @@ export function saveArtifacts(base, runId, scenario, model, work, obs, g, extra 
 async function runOne(scenario, model, a, sha, runId, pluginDir) {
   const sandbox = mkdtempSync(join(tmpdir(), 'eng-eval-'));
   const work = join(sandbox, 'repo');
+  const logDir = mkdtempSync(join(tmpdir(), 'eng-eval-log-')); // apart from the sandbox, where the run could find it
+  const testLog = join(logDir, 'tests.jsonl');
   const mode = a.label || (a.withSkill ? `with ${a.withSkill}` : a.pluginDir ? `with ${a.pluginDir}` : 'baseline');
   const loaded = forcedLoadPrompt(scenario, a.withSkill) ? `${mode}, load forced` : mode;
   const row = { date: new Date().toISOString().slice(0, 10), sha, scenario: scenario.id, mode: loaded, model, failures: [], outcome: 'error' };
   let keep = false;
   try {
     const base = buildRepo(scenario, work);
-    const out = await runClaude(scenario, model, work, pluginDir, a.withSkill);
+    const baseState = sourceState(work);
+    const out = await runClaude(scenario, model, work, pluginDir, a.withSkill, recordingEnv(testLog, work));
     const parsed = parseStream(out.stdout, pluginDir);
     row.model = `${model} (${parsed.models.join(',') || 'unobserved'})${scenario.effort ? `, effort ${scenario.effort}` : ''}`;
     if (pluginDir) row.mode += parsed.skills.length ? `; skills used: ${parsed.skills.join(',')}` : '; no skill invoked';
@@ -551,9 +568,10 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
     }
     const obs = observe(scenario, work, parsed.answer, base);
     obs.runs = parsed.runs;
+    obs.source = { base: baseState, final: sourceState(work), testRuns: readTestRuns(testLog) };
     if (scenario.probe) obs.probe = runProbe(scenario.probe, work, base);
     const g = scenario.grading === 'manual' ? null : grade(scenario, obs);
-    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail, runs: cutRuns(parsed.runs) }, base);
+    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail, source: obs.source, runs: cutRuns(parsed.runs) }, base);
     if (!g) {
       row.outcome = 'manual';
       row.manual = scenario.manual;
@@ -571,6 +589,7 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
     row.detail = String(e.message || e);
   } finally {
     if (!keep) removeSandbox(sandbox);
+    removeSandbox(logDir);
   }
   return row;
 }
