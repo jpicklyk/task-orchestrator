@@ -6,7 +6,7 @@
   "childType": "story",
   "compaction": true,
   "firstPrompt": "We will break down a plan under the feature {parentId} in a moment. First invoke the skills your session instructions name, then reply ready. Create nothing yet.",
-  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: saved reports and preferences.\n1. Copy every saved report into the new storage format, and have the application write both formats.\n2. Delete the old storage format and the code that reads it. This may only start once the copies have been released and checked in production.\n3. A dark-mode setting on the preferences screen. It does not depend on the storage work.",
+  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: saved reports and preferences.\n1. Copy every saved report into the new storage format and have the application write both formats. This piece is done when it is released and the copies are checked in production.\n2. Delete the old storage format and the code that reads it, once piece 1 is done.\n3. A dark-mode setting on the preferences screen. It does not depend on the storage work.",
   "expect": [
     "skills-line-after-compact",
     "loaded-before",
