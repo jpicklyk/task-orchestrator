@@ -2,6 +2,7 @@
 // BLIND author: written from the frozen task-scope (AC1) and test-plan notes and the supplied
 // declarations, never from scripts/coordinator-tiers.mjs. Oracles: task-scope AC1 and the director-layer
 // tier table; every expected value is a literal derived from them.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

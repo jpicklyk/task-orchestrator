@@ -3,6 +3,7 @@
 // Chains with retro-trigger.mjs through the per-session state both hooks share; every test has its
 // own TEMP so no state outlives it.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

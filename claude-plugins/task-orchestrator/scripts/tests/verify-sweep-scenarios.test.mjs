@@ -5,6 +5,7 @@
 // exported surface of lib/run-verify.mjs and hooks/lib/parsed-formats.mjs plus workflow-harness.mjs,
 // and runs run-planner.mjs as a subprocess for the CLI case.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync, execFileSync } from 'node:child_process'

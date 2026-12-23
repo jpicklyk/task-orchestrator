@@ -8,6 +8,7 @@
 //
 // Scenario ids (S1-S22 + probes) match the item's `test-plan` note.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

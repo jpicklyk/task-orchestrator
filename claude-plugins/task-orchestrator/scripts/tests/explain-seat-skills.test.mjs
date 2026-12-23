@@ -1,6 +1,7 @@
 // explain prints the plan's seat skills (run-wave Step 0 F8 reads that line) and the run-wave skill
 // documents the F8 check and the stopped-seat retry. Oracles: the spec's literal lines and
 // the fixture's declared lists; none is read from the implementation.
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

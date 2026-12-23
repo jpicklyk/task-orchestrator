@@ -1,4 +1,5 @@
 // The red-proof budget verify returns per item, and the run-profile list of shapes that need no orchestrator turn.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

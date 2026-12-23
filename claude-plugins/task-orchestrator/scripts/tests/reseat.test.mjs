@@ -11,6 +11,7 @@
 // run-exec-lib.mjs is imported as a namespace so that a missing `reseat` export fails each reseat test
 // individually instead of failing the whole file to load.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync, execFileSync } from 'node:child_process'

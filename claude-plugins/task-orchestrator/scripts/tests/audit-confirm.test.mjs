@@ -5,6 +5,7 @@
 // `primaryPath`, spawns the declared CLI, and loads the workflow's own `primaryPath` through the test
 // harness for the parity scenario (S13).
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'

@@ -4,6 +4,7 @@
 // the namespace import, the run-planner CLI as a subprocess, workflow-harness.mjs and loadWaveCore.
 // run-exec-lib.mjs is imported as a namespace so a missing export fails each test, not the file load.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

@@ -18,6 +18,7 @@
 // A pure function with no I/O -- imported and called directly, matching ralph-lib.test.mjs's
 // existing style (no subprocess needed).
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

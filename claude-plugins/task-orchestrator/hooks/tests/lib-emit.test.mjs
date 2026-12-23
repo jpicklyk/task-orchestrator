@@ -3,6 +3,7 @@
 // JSON.stringify(x) with no trailing newline. Writers are driven through a subprocess so the test
 // observes the real stdout bytes (patching stdout in-process would collide with the test reporter).
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

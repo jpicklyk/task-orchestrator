@@ -3,6 +3,7 @@
 // declarations' doc comments (dispatchAncestorId: only a project-scope config contributes its
 // rootId).
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';

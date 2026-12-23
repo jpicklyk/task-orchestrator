@@ -9,6 +9,7 @@
 // below, never read back from the code under test. S1's golden was captured by running the same
 // fixture against base commit 86c7d5c6 in a scratch worktree.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

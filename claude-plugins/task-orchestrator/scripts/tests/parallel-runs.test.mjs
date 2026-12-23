@@ -6,6 +6,7 @@
 // tool. Oracles are the task-scope acceptance criteria and the declarations file; every expected value is a literal
 // derived from them, never from running the code under test.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

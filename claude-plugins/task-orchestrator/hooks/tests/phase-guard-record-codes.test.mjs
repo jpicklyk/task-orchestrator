@@ -9,6 +9,7 @@
 //
 // Direct import of the pure helper -- no subprocess needed since extractRecordableItemIds does no I/O.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractRecordableItemIds, isFullUuid } from '../phase-guard-record.mjs';

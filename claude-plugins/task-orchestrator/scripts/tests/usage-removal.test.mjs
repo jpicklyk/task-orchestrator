@@ -8,6 +8,7 @@
 // server refuses heartbeat usage and budget.tokens/costUsd). Every expected value is a literal from those,
 // never from running the code under test. Signatures come from the dispatch declarations.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'

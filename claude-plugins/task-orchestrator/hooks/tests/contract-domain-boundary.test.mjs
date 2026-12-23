@@ -5,6 +5,7 @@
 // 'The two scans', acceptance criteria AC1-AC7. S16-S17 oracle: task-scope of item 63ea8f0c; S18: task-scope of item c9d842a9; S19-S22: specification of item 8eab177c.
 // Node 22, node:test, no dependencies.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

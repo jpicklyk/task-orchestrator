@@ -10,6 +10,7 @@
 // [TS], domain-audit-plugin C2/C3/C10/C11/C13/C14 [AU], planning-sweeps rule 1 [PS]; never what
 // the code returns. Every scenario is EXISTING-SURFACE.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

@@ -4,6 +4,7 @@
 //
 // The builder runs against a fake io (a small in-memory server world); S4, S10 and S12 also spawn the CLI.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';

@@ -1,5 +1,6 @@
 // Review follow-ups for feature d99e4f7a: effort precedence (O3), extra-seats rows whose model id
 // contains ':' (O1), and the keyword-space-quoted dispatch spelling in the literal guard (O2).
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 

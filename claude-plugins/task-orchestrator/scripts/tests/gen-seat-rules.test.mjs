@@ -9,6 +9,7 @@
 // same fixture exits 0 in the same test.
 // Forbidden-construct declaration: none.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

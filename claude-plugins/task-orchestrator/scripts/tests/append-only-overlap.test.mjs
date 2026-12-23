@@ -18,6 +18,7 @@
 // pattern; null for normalizeArgs project.appendOnlyFiles; dedupe or canonical form of the
 // printed file names beyond exact-string equality; dedupe of duplicate patterns in
 // assembleArgs output.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'

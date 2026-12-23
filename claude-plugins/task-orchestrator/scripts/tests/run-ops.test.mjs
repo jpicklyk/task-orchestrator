@@ -9,6 +9,7 @@
 // code under test. Row shapes the declarations do not give (the runs_read seats rows, the advance
 // answer wrapper) are taken from api-reference.md and recorded in the test-manifest.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

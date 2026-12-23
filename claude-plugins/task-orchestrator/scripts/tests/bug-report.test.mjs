@@ -26,6 +26,7 @@
 // are exercised through runBugReport (gate = gateEnv, the raw value of TASK_ORCHESTRATOR_BUG_REPORTS, state =
 // readState/writeState, writeBody = writeTemp captured by body-file path).
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, mkdirSync, writeFileSync, existsSync, rmSync, mkdtempSync, readdirSync } from 'node:fs'

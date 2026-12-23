@@ -1,4 +1,5 @@
 // appliesTo per verify entry and the knownRed baseline in run-profile (#639).
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

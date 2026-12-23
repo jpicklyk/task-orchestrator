@@ -3,6 +3,7 @@
 // unit B, scenarios R1-R7). Oracles: the item's specification section 4 and the api-reference `report`
 // `refusals` select (current/docs/api-reference.md, refusals row); every number is hand-summed here.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'

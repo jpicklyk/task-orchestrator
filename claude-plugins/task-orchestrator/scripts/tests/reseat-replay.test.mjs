@@ -5,6 +5,7 @@
 // production source; it uses the exported reseat() through a namespace import, the run-planner CLI as a subprocess,
 // workflow-harness.mjs and loadWaveCore. A replay is a call naming a seat that already has a recorded row.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

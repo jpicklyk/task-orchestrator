@@ -1,5 +1,6 @@
 // Tests for the --out [--force] artifact overwrite guard (#643): the pure artifactWriteGuard truth
 // table, the run-planner CLI (plan, bind-run, follow-ups) and the implementer smoke-root prompt line.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

@@ -2,6 +2,7 @@
 // Build 3-5 and Amendment A1 (O1-O10, agent and docs oracles). Files are read at test runtime; assertion
 // messages name the missing item, never echo file content.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

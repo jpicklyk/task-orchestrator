@@ -7,6 +7,7 @@
 // ErrorDetail.RunPaused {runId, pauseReason, pauseDecisionId?} and the report line formats in the
 // test-plan. Doc scenarios (S10-S12, S14) assert the plan's stated phrases, not what the docs say today.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

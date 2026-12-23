@@ -2,6 +2,7 @@
 // checked against one literal-oracle fixture. Expected values come from the old rule: owningSeat when a string,
 // else seat when a string, else no owner.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blockerFor } from '../phase-guard.mjs';

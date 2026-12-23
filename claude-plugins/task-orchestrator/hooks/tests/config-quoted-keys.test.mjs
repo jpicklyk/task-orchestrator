@@ -2,6 +2,7 @@
 // facts through every consumer as the same config with plain keys. Oracle: the plain-key fixture's answer, and
 // the literal values the fixture declares (never the implementation's output).
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync } from 'node:fs';

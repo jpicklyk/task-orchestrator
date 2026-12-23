@@ -2,6 +2,7 @@
 // task-scope (AC1-AC3) and plans/model-effort-policy.md "Failed test or review: one level higher"
 // and "Tracking what the failure loop costs"; levels and ceiling come from dispatch-policy.json.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

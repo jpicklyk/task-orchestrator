@@ -1,6 +1,7 @@
 // Runs the Code Mode step loop in code-mode.md (prelude + kit + loop, as pasted) against the real
 // run-planner helper, with stubbed REPL globals, in a fresh temp directory. Catches a loop that mishandles
 // real helper output (a warning line among the output, the git env) or starts a run wrongly.
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

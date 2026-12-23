@@ -1,6 +1,7 @@
 // The run plan carries the orchestrator's resolved line (args.orchestratorLine) and explain prints it; the tier-2b
 // brief points at it. Oracles: the spec's key lists and hooks/lib/orchestrator-binding.mjs's text function and
 // prefix constants (never a literal sentence), so a wording change there does not break these tests.
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

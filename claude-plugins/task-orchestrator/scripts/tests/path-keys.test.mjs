@@ -13,6 +13,7 @@
 //
 // Loading notes: the core is reached through the harness loadCore; run-exec-lib.mjs and
 // lib/wave-core.mjs are imported as namespaces so that a missing export fails only its tests, not the file.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

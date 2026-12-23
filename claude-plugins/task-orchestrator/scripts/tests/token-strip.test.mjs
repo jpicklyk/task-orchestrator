@@ -12,6 +12,7 @@
 // positive controls (echo carries real values, sentinel appears where a token was known) keep every
 // negative assertion able to fail.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

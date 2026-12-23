@@ -8,6 +8,7 @@
 // AC10 (SKILL.md flags and Troubleshooting), carry-in p9-contract-baseline. Scenario ids: S8 (render/check),
 // S9 (prompt contents). The module's declared error strings are used verbatim.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'

@@ -6,6 +6,7 @@
 // (excluded or degradations -> "approve launch", else "nothing"); no meta.allow means none missing.
 // Only the public `report` CLI is used. No production source was opened.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

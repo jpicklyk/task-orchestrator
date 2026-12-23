@@ -3,6 +3,7 @@
 // orchestrator-supplied declarations and the existing harness, never from the script under test.
 // Every expected value is derived from the task-scope contract (field lists, 120/200 cut lengths,
 // rollup definition) or from the unscrubbed run of the same fixture used as the input of the scrub.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'

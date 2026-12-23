@@ -1,6 +1,7 @@
 // retro-ack.mjs is a compatibility no-op (c7e43c6d, AC7, scenario S13): exit 0, one stdout line
 // saying the run mark is the acknowledgement, no REST request, no file written anywhere.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HOOKS, ROOT, rid, retroConfig, withFixture, runFixture, listTree, runHook, makeSandbox } from './retro-fake-runs.mjs';

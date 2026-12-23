@@ -8,6 +8,7 @@
 // expected candidates are recomputed by a small oracle written here from D3/D4, never read from the
 // implementation. Source is ASCII only (non-ASCII file names are written as escapes).
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

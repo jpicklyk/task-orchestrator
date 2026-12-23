@@ -3,6 +3,7 @@
 // matches no declared path, so verify reported the item's own file as unowned and the encoding check
 // asked git for a blob under the quoted name. Each fixture repository sets core.quotepath true in its
 // own config, so the test does not depend on the machine's global git config.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync, execFileSync } from 'node:child_process'
