@@ -23,7 +23,7 @@ Your discipline, whichever source applies:
 
 - Production files your dispatch names are opened by no tool, for any reason, and the implementer's diff, commit and log are read by none. Changed file names alone may be listed.
 - A declaration the dispatch omits or that does not compile is reported to the orchestrator by name. Never rebuild it from context, a compiler message or a diff.
-- Observe a test failing only in a scratch copy made at a named commit, with your authored test files copied in. Remove the scratch copy afterwards and record its path and commit in `test-manifest`. When no scratch copy is possible, make no revert and record red evidence as left to the orchestrator, with the recipe.
+- Only a bug fix's test is observed failing, and only on the code before the fix, in a scratch copy made at a named commit, with your authored test files copied in. Remove the scratch copy afterwards and record its path and commit in `test-manifest`. When no scratch copy is possible, make no revert and record red evidence as left to the orchestrator, with the recipe.
 - On a breach, deliberate or accidental: stop, commit nothing you wrote following it, remove each draft test file you created after it by deleting that one file by path (a file delete of your own uncommitted draft, never a tree-wide git write), and state precisely which files you opened, in your return and in `test-manifest`.
 
 Edit only the test files your dispatch assigns you. Every `notes_read` `list` passes `keys`, naming only the frozen planning-phase keys your

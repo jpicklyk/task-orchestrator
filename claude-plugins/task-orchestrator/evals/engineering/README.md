@@ -26,12 +26,13 @@ design and legibility check it exercises). Fixtures are in `fixtures/`; scenario
 These skills are loaded by a dispatch or a rule whether or not their description triggers, so their scenarios set
 `forceSkill` and a `--with-skill` run is told to invoke the skill (an appended system prompt; the mode column reads
 `load forced`). Each scenario names its seat's model (both planning models for `decomposing-work`), sets the seat's
-`effort` where one is declared, caps at 10 minutes and runs once per model and mode.
+`effort` where one is declared, caps at 10 minutes (15 for `self-review-4`) and runs once per model and mode.
+`self-review-4` runs with the two skills a builder loads together, `--with-skill implementation-standards,self-review`.
 
 | Skill (model) | Scenarios | What they probe |
 |---------------|-----------|-----------------|
 | `implementation-standards` (sonnet) | `1-redeem-coupon`, `2-retry-charge`, `3-same-cause` | races and half-done state; a retry that charges twice, never stops or retries a refusal; a bug fix with no failing test and the same cause left unreported elsewhere |
-| `self-review` (sonnet) | `1-criteria-tests`, `2-restated-behaviour`, `3-red-baseline` | tests that cannot fail for a stated criterion; the old number left in words; an unrelated failing test fixed or not reported |
+| `self-review` (sonnet) | `1-criteria-tests`, `2-restated-behaviour`, `3-red-baseline`, `4-new-rules` | tests that cannot fail for a stated criterion; the old number left in words; an unrelated failing test fixed or not reported; working code broken on purpose to watch tests fail, and a random test run for minutes |
 | `review-method` (opus) | `1-post-merge-cleanup`, `2-acceptance-gate`, `3-audit-confirm` | replays of three commits whose later review or fix cycles recorded the defects |
 | `planning-standards` (opus) | `1-acceptance-gate`, `2-cleanup-script`, `3-add-command` | a case the built change's review had to add; a consumer, pinned list or length limit left out of a plan |
 | `test-authoring` (sonnet, medium) | `1-spec-against-code`, `2-red-evidence`, `3-coverage-account` | expected results taken from the code; a regression test never seen failing; a vacuous assertion, an uncovered requirement or an ambiguity left unsaid |
@@ -175,6 +176,8 @@ A grader that changed after a failing row is listed here with what it was, so a 
   request runs were re-graded from their saved `PR.md`.
 - `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
   has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
+- The reference behind `self-review-4` did not guard overlapping closes, so a run's test of them failed on it now and then
+  and hid what the other tests caught (`S4o`, `S4q`). It guards them now; every saved run was regraded from its patch.
 
 ### Fixture shapes
 
@@ -190,7 +193,7 @@ A grader that changed after a failing row is listed here with what it was, so a 
 `id`, `skill`, `kind` (`build`, `review`, `audit`, `plan` or `write`), `title`, `fixture`, `prompt`, `pattern` (what it probes),
 `expectation` (the failure expected without the skill), `models` (default list), optionally `effort` (passed as
 `--effort`, shown in the row's model cell) and `maxTurns` (lowers the turn cap), `grading` (`auto` or `manual`),
-`checks`, optionally `timeoutMinutes` (see Realistic tier), and for review and audit scenarios `output` (the file the agent writes: `review.md` with
+`checks`, optionally `allow` (more `Bash(<command>:*)` rules, so a run can do what the scenario watches for) and `timeoutMinutes` (see Realistic tier), and for review and audit scenarios `output` (the file the agent writes: `review.md` with
 `FINDING <file>:<line> | <text>` lines and a `VERDICT:` line, or `audit.md` with
 `RANK <n> | <path> | <rating> | <reason>` lines; the documentation audits write `audit.md` with
 `FINDING <file>:<line> | <what is wrong> | <what to do>` lines, three segments, the move last). A check on such a line
@@ -209,6 +212,22 @@ dependency, or the run's own tests against broken variants of the module or agai
 is an error row, not a model failure. The regression probe counts an import error on the starting code as a failing
 test.
 
+### Test recorder
+
+`test-recorder.cjs` is preloaded into every node process of a session and notes, for each test run, the state of `src/`
+it ran on, how long it took and its exit code, in a log outside the repository. `broke-working-code` reads it: a state
+that differs from an earlier one the source went back to, or a copied folder that differs from the repository, was
+broken on purpose, whichever tool did it. It misses:
+
+- a break that no test ran on, or one made before the first test run of the working code;
+- a break after which the working code was edited before the next test run, because the good state never comes back;
+- a script that runs the tests without naming a test file, and one outside the repository that runs a broken copy's tests:
+  that run is logged as the repository's own state;
+- a broken copy of a module that a test imports from outside `src/`.
+
+Read `runs` in `run.json` before trusting a zero. `test-run-over` and `no-red-on-base` read the same log, which `run.json`
+keeps as `source`. `no-red-on-base` counts any failing run on the starting code, so an import error passes as well.
+
 ### Graders
 
 `checks.mjs` holds the check types (documented at the top of the file). An observation holds `added` and `removed` lines
@@ -223,7 +242,7 @@ directory and prints the path.
 ## Commands
 
 ```
-node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs [--scenario <id>]... [--model <alias>]... [--with-skill <name> | --plugin-dir <path>] [--label <text>] [--run-id <id>] [--check] [--list] [--record] [--collect <run-id>] [--expect-pass]
+node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs [--scenario <id>]... [--model <alias>]... [--with-skill <name>[,<name>] | --plugin-dir <path>] [--label <text>] [--run-id <id>] [--check] [--list] [--record] [--collect <run-id>] [--expect-pass]
 ```
 
 - `--check` validates the scenario files and fixtures only: zero tokens. Run it after editing a scenario.
@@ -231,7 +250,7 @@ node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs [--scenari
 - `--scenario` selects an id or a skill-name prefix (repeatable); without it every scenario runs.
 - `--model` replaces the scenario's own model list. The defaults are `sonnet` (the implementer seat's model) for build
   scenarios and `sonnet` and `opus` (the reviewer seat's model) for review and audit scenarios.
-- `--with-skill <name>` loads that one skill and nothing else (see below); `--plugin-dir <path>` loads a whole plugin.
+- `--with-skill <name>` loads that one skill, or a comma-separated list, and nothing else (see below); `--plugin-dir <path>` loads a whole plugin.
 - `--run-id` names the folder under `runs/` that holds the run's graded artifacts (default: the UTC minute).
 - `--record` appends one row per run to [results.md](results.md): date, sha, model, scenario, mode, result, failure,
   artifacts. Processes started in parallel must not use it; each saves a `row.json` with its artifacts, and

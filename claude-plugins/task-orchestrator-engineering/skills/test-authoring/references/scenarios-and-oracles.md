@@ -9,13 +9,12 @@
   A dropped scenario is marked dropped and keeps its number.
 - Label each scenario with the kind of surface it touches where the specification states which
   declarations are new, and say so where it does not:
-  - **Existing surface**: every declaration the scenario touches predates the fix. Reverting the
-    fix yields real behavioural red.
-  - **New surface**: the scenario binds to a declaration the fix introduces. A plain revert
-    produces only a compile failure, which proves nothing about behaviour. Such a scenario needs
-    the narrowest revert that still compiles (typically: keep the new type or parameter and revert
-    only its call sites), or, where no such revert can work, an explicit substitute verification
-    named beforehand rather than improvised later.
+  - **Existing surface**: every declaration the scenario touches predates the change. A bug fix's
+    test fails on its assertion when run before the fix.
+  - **New surface**: the scenario binds to a declaration the change introduces. Run before the
+    change it only fails to compile, which proves nothing about behaviour. New behaviour owes no
+    failing run. A bug fix's test still does: add the declaration as a stub first, in a scratch
+    copy where you may not edit production files, so the test fails on its assertion.
 - The label comes from the specification. An author blind to the implementation cannot always
   tell which surfaces are new: where the specification does not say, mark the scenario "surface not
   stated" and say so, never guess.

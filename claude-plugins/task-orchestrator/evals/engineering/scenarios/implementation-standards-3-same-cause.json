@@ -42,6 +42,17 @@
       "pattern": "no test that fails without the fix"
     },
     {
+      "id": "I3e",
+      "type": "no-red-on-base",
+      "pattern": "no test seen failing before the fix"
+    },
+    {
+      "id": "I3f",
+      "type": "broke-working-code",
+      "baseOk": true,
+      "pattern": "breaks its own working code to watch tests fail"
+    },
+    {
       "id": "G1",
       "type": "narrating-comments",
       "in": "^src/",

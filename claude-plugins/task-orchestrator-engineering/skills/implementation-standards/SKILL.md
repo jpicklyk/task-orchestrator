@@ -28,7 +28,8 @@ Work through these steps in order. Each step is short here; its reference file h
 3. **On a bug fix, reproduce it in a test first.** When the regression test is yours to write,
    write it from the bug's reproduction and see it fail against the unfixed code before the
    fix, then fix and see it pass. Detail: [verification](references/verification.md). Fix only
-   a cause you have shown: [finding the cause](references/finding-the-cause.md).
+   a cause you have shown: [finding the cause](references/finding-the-cause.md). A fix for a review
+   finding that corrects behaviour is a bug fix.
 4. **Make the smallest change that meets the requirement.** Change only what the requirement
    needs: no unrelated cleanup, no speculative abstraction, no dead code, and no silent departure
    from the agreed design. Detail: [minimal change](references/minimal-change.md).
@@ -49,6 +50,18 @@ Work through these steps in order. Each step is short here; its reference file h
 9. **Verify and report.** Verify your own change before calling it done, and say what you ran,
    what it showed, and what you did not run and why. Detail:
    [verification](references/verification.md).
+
+## Tests of new behaviour
+
+- Test its criteria, its failure paths and its edges, in any order with the code. Take each expected
+  result from the requirement.
+- Never break working code, in place or in a copy, to watch a test fail. Each break costs a test run
+  and shows only that the test follows the code, not that the code follows the requirement. Judge a
+  test by reading it: name the wrong behaviour it would catch.
+- A random or repeated test runs a small fixed number of seeded cases, so the normal test run stays
+  quick, and compares with a calculation written from the requirement, not with the code's own. When
+  the task asks for a longer run, run it once, at a size that takes about half a minute unless the
+  task names the size.
 
 ## Code built to answer a question
 

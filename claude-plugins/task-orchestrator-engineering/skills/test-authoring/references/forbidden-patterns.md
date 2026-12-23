@@ -38,7 +38,7 @@ and pasting what it returned.
 
 Tells, each a sign and not a proof: a real oracle can be written without opening the code under
 test, and a tautological assertion cannot fail whatever the code does, so it is caught by asking
-what code change would turn it red.
+what wrong behaviour would turn it red.
 
 ## 4. Presence-only assertion
 
@@ -79,7 +79,7 @@ A bare handler treats an assertion failure and a legitimate error alike as accep
 - **A rejection test asserts the reason.** Assert the specific error code or message, not only that
   the side effect did not happen. "Nothing was created" fits a correct rejection and an unrelated
   earlier failure equally well.
-- **Ask whether it can fail.** For each assertion, name a change to the code that it would catch.
+- **Ask whether it can fail.** For each assertion, name the wrong behaviour it would catch.
   If none comes to mind, strengthen it or mark the scenario as not covered, with the reason.
 
 ## Fixtures satisfy invariants by construction

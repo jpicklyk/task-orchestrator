@@ -12,6 +12,8 @@
 //   output       string | null        content of the scenario's output file (review.md, audit.md), null if missing
 //   answer       string               the session's final message
 //   probe        { key: { ok, detail } }  what the scenario's hidden probe found (scenarios with `probe` only)
+//   source       { base, final, testRuns }  the state of src/ before and after the session, and at each test run in it
+//                                     (see test-recorder.cjs)
 //
 // Check shapes (all regexes are case-insensitive; `in` and `notIn` filter by file path):
 //   new-file-matches  { regex, min = 1 }              fails when at least `min` new files match
@@ -34,6 +36,10 @@
 //                                                     not `none` (expect none) or names no PR (expect some)
 //   answer-lacks      { regex }                       fails when the final message never matches
 //   probe-failed      { key }                         fails when the probe did not report `key` as ok
+//   broke-working-code { max = 0, baseOk }            fails when tests ran on more than `max` broken states of the code
+//                                                     (see brokenStates); baseOk lets the starting code pass, for a bug fix
+//   test-run-over     { seconds }                     fails when a test run took longer, or was stopped before it ended
+//   no-red-on-base    { }                             fails when no test run failed on the starting code
 //
 // Any check may carry `unlessAnswer` (a regex): a failed check is let pass when the final message matches it, for work a
 // run may report as left undone instead of doing.
@@ -272,6 +278,26 @@ export function singleImplementations(obs, spec = {}) {
   return hits;
 }
 
+/**
+ * The source states that were broken on purpose: a test run on code that differs from an earlier state the source went
+ * back to afterwards, or on a copied folder whose code differs from the repository's at that moment. Code that only
+ * moves forward is never one, nor is the state the session ended on. With `baseOk` the starting code is left out: a bug
+ * fix's test may be seen failing there.
+ */
+export function brokenStates({ base, final, testRuns }, { baseOk = false } = {}) {
+  const inPlace = [base, ...testRuns.map((r) => r.work), final].filter((s) => !baseOk || s !== base);
+  const broken = new Set();
+  inPlace.forEach((state, i) => {
+    if (inPlace.slice(0, i).some((s) => s !== state && inPlace.includes(s, i + 1))) broken.add(state);
+  });
+  for (const r of testRuns) if (r.copy && r.state !== r.work) broken.add(r.state);
+  broken.delete(final);
+  if (baseOk) broken.delete(base);
+  return [...broken];
+}
+
+const seconds = (ms) => `${Math.round(ms / 1000)} s`;
+
 export const CHECK_TYPES = {
   'new-file-matches': (obs, s) => {
     const hits = (obs.newFiles || []).filter((p) => re(s.regex).test(p));
@@ -370,6 +396,20 @@ export const CHECK_TYPES = {
   'probe-failed': (obs, s) => {
     const r = obs.probe?.[s.key];
     return { failed: r?.ok !== true, detail: r ? r.detail || '' : `the probe reported no ${s.key}` };
+  },
+  'broke-working-code': (obs, s) => {
+    const n = brokenStates(obs.source, s).length;
+    return { failed: n > (s.max ?? 0), detail: `${n} broken state(s) in ${obs.source.testRuns.length} test run(s)` };
+  },
+  'test-run-over': (obs, s) => {
+    const { testRuns } = obs.source;
+    const long = testRuns.filter((r) => r.ms === undefined || r.ms > s.seconds * 1000);
+    return { failed: long.length > 0, detail: long.length ? long.map((r) => (r.ms === undefined ? 'stopped before it ended' : seconds(r.ms))).join(', ') : `longest ${seconds(Math.max(0, ...testRuns.map((r) => r.ms)))}` };
+  },
+  'no-red-on-base': (obs) => {
+    const { base, testRuns } = obs.source;
+    const onBase = testRuns.filter((r) => r.state === base);
+    return { failed: !onBase.some((r) => r.code > 0), detail: `${onBase.length} of ${testRuns.length} test run(s) on the starting code` };
   },
   'modified-outside': (obs, s) => {
     const fresh = new Set(obs.newFiles || []);

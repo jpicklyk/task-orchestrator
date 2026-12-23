@@ -17,9 +17,9 @@ Each step's detail is in the reference it links.
 3. **Tests against declarations**: write each test against the public declarations supplied to
    you, never against production source. [Blindness](references/blindness.md).
 4. **Probes**: add the adversarial probes that apply to the surface. [Probes](references/probes.md).
-5. **Can this fail**: for every assertion, name a change to the code that it would catch.
+5. **What it catches**: for every assertion, name the wrong behaviour it would catch.
    [Forbidden patterns](references/forbidden-patterns.md), "Vacuous negative assertions".
-6. **Red evidence**: observe each test fail where it should, then pass.
+6. **Red evidence**, for a bug fix only: observe the regression test fail before the fix, then pass.
    [Red evidence](references/red-evidence.md).
 7. **Coverage account**: every scenario is mapped to a test or marked not covered with a reason;
    every probe is listed, including those that found nothing and those that do not apply. The

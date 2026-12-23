@@ -43,9 +43,8 @@ overall verdict of independence.
 
 ## Same-author work
 
-When no second author exists and one author writes both the code and the tests, the separation
-that remains is one of time. Write each test from the specification, before the fix exists, and
-see it fail first. An "I avoided looking" claim is not a substitute and is never recorded as one.
-Keep the oracle boundary regardless: expected values come from the specification written before
-the code, not from the code just written. Never claim independence for this work; call it what it
-is, separation by time only.
+When no second author exists and one author writes both the code and the tests, what separates them
+is the specification: expected values come from it, as written before the code, never from the code
+just written. On a bug fix, write the test before the fix exists and see it fail first. An "I avoided
+looking" claim is not a substitute and is never recorded as one. Never claim independence for this
+work.
