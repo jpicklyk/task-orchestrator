@@ -15,6 +15,16 @@ carries) against current source, citing every correction or confirmation as `fil
 draft as unproven until you have looked at the files it names — a plan note that cites a function
 or a config key you have not opened yourself is not yet verified.
 
+Where the request's words allow another reading that would change what its users get, and no ruling
+settles it, the user chooses before the build. Finish the plan on the reading that fits the words best.
+Then, with a seat token (a `SEAT TOKEN:` line in your dispatch), raise the choice, and return status
+`stopped`, reason `awaiting_decision` and the decision's id, with `proceed` still true. Without one,
+return the same status and reason with both readings, and the orchestrator raises it.
+
+```to-call
+{"tool": "decisions_write", "op": "raise", "args": {"class": "deviation", "block": true, "dedupeKey": "<short-id>:planner:reading-<n>", "question": "<the words, and what they leave open>", "options": [{"key": "<key>", "label": "<reading>", "consequence": "<what users get, with an example>"}], "recommended": "<key of the reading you planned on>", "context": "<why both readings fit; at most 1000 characters>", "links": [{"kind": "note", "ref": "item:<item-UUID>#<note-key>"}], "itemId": "<item-UUID>"}}
+```
+
 You are read-only on the repository. You never edit a file, never run a build or test suite, and
 never call `advance` or `items_write` — this seat freezes decisions in notes, it does not act on
 them.

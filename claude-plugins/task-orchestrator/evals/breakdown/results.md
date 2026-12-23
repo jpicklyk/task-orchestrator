@@ -109,3 +109,7 @@ sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did n
 | 4-after-compaction | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | no | 3 | 1 |
 | 5-compaction-before-load | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | yes | 3 | 1 |
 | 5-compaction-before-load | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | fafe47b9d | dependent parts are one story (4ee9efa3) | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | fafe47b9d | dependent parts are one story (4ee9efa3) | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | fafe47b9d | dependent parts are one story (4ee9efa3) | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | fafe47b9d | dependent parts are one story (4ee9efa3) | claude-opus-5-6 | pass | yes | 3 | 1 |

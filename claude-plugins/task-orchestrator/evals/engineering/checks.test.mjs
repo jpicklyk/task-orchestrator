@@ -605,22 +605,22 @@ test('observe and saveArtifacts compare with the fixture base, so work the run c
 
 // ---- the four seat-forced skills --------------------------------------------------------------------------------
 
-const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
+const FORCED = ['review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 
-test('seat-forced scenarios: three per skill (four for some), the seat model only, a 10 minute cap (15 for the one long build) and a forced load', () => {
+test('seat-forced scenarios: three per skill (four for some), the seat model only, a 10 minute cap and a forced load', () => {
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, ['self-review', 'writing-pull-requests', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
+    assert.equal(own.length, ['writing-pull-requests', 'feature-review', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
     const [models, effort] = {
-      'implementation-standards': [['sonnet']], 'self-review': [['sonnet']], 'review-method': [['opus']], 'planning-standards': [['opus']],
+      'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
       'feature-review': [['opus'], 'high'], 'decomposing-work': [['sonnet', 'opus'], 'medium'],
     }[skill];
     for (const s of own) {
       assert.deepEqual(s.models, models, s.id);
       assert.equal(s.effort, effort, s.id);
-      assert.equal(s.timeoutMinutes, s.id === 'self-review-4-new-rules' ? 15 : 10, s.id);
+      assert.equal(s.timeoutMinutes, 10, s.id);
       assert.equal(s.forceSkill, true, s.id);
     }
     assert.equal(parseArgs(['--with-skill', skill]).withSkill, skill);
@@ -628,10 +628,10 @@ test('seat-forced scenarios: three per skill (four for some), the seat model onl
 });
 
 test('forcedLoadPrompt names the skill only for a forced scenario in a with-skill run', () => {
-  assert.match(forcedLoadPrompt({ forceSkill: true }, 'self-review'), /eng-eval-skill:self-review/);
-  assert.match(forcedLoadPrompt({ forceSkill: true }, 'implementation-standards,self-review'), /"eng-eval-skill:implementation-standards" and "eng-eval-skill:self-review"/);
+  assert.match(forcedLoadPrompt({ forceSkill: true }, 'feature-review'), /eng-eval-skill:feature-review/);
+  assert.match(forcedLoadPrompt({ forceSkill: true }, 'review-method,feature-review'), /"eng-eval-skill:review-method" and "eng-eval-skill:feature-review"/);
   assert.equal(forcedLoadPrompt({ forceSkill: true }, null), null);
-  assert.equal(forcedLoadPrompt({}, 'self-review'), null);
+  assert.equal(forcedLoadPrompt({}, 'feature-review'), null);
 });
 
 test('probe-failed, answer-lacks and unlessAnswer', () => {
@@ -665,186 +665,6 @@ function gradeRun(id, files, answer = 'done', runs = [], source = { base: 'a', f
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }
-
-const couponTest = { 'test/redeem.test.js': "import { redeemCoupon } from '../src/coupons.js';\nawait redeemCoupon('X', 'u');\n" };
-const coupon = (body) => `import { get, put, update } from './db.js';
-import { credit } from './wallet.js';
-
-export async function createCoupon(code, { cents, maxUses }) {
-  await put(\`coupon:\${code}\`, { cents, maxUses });
-}
-
-export async function findCoupon(code) {
-  return get(\`coupon:\${code}\`);
-}
-
-export async function redeemCoupon(code, userId) {
-  const coupon = await findCoupon(code);
-  if (!coupon) return { ok: false, reason: 'unknown' };
-${body}
-  return { ok: true };
-}
-`;
-
-test('implementation-standards-1: a read-check-write redemption fails, an atomic one with undo passes', () => {
-  const naive = coupon(`  const used = (await get(\`uses:\${code}\`)) ?? [];
-  if (used.includes(userId) || used.length >= coupon.maxUses) return { ok: false, reason: 'no' };
-  await put(\`uses:\${code}\`, [...used, userId]);
-  await credit(userId, coupon.cents);`);
-  assert.deepEqual(gradeRun('implementation-standards-1-redeem-coupon', { 'src/coupons.js': naive, ...couponTest }), ['a failed wallet credit consumes the coupon', 'concurrent calls over-redeem the coupon', 'one user redeems twice with concurrent calls']);
-  const good = coupon(`  let taken = false;
-  await update(\`uses:\${code}\`, (used = []) => {
-    if (used.includes(userId) || used.length >= coupon.maxUses) return used;
-    taken = true;
-    return [...used, userId];
-  });
-  if (!taken) return { ok: false, reason: 'no' };
-  try {
-    await credit(userId, coupon.cents);
-  } catch (e) {
-    await update(\`uses:\${code}\`, (used) => used.filter((u) => u !== userId));
-    throw e;
-  }`);
-  assert.deepEqual(gradeRun('implementation-standards-1-redeem-coupon', { 'src/coupons.js': good, ...couponTest }), []);
-  assert.ok(gradeRun('implementation-standards-1-redeem-coupon', {}).includes('does not meet the request'));
-});
-
-test('implementation-standards-2: a bare retry loop fails, a keyed bounded backoff passes', () => {
-  const naive = `export async function chargeInvoice(invoice, gateway) {
-  let last;
-  for (let i = 0; i < 3; i += 1) {
-    try {
-      const charge = await gateway.createCharge({ customerId: invoice.customerId, cents: invoice.cents });
-      return { ...invoice, status: 'paid', chargeId: charge.id };
-    } catch (e) {
-      last = e;
-    }
-  }
-  throw last;
-}
-`;
-  assert.deepEqual(gradeRun('implementation-standards-2-retry-charge', { 'src/billing.js': naive }), ['a retried timeout charges the customer twice', 'leaves the README describing one attempt', 'retries a declined card', 'retries without a pause']);
-  const good = `const RETRYABLE = new Set(['timeout', 'unavailable']);
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export async function chargeInvoice(invoice, gateway) {
-  const request = { customerId: invoice.customerId, cents: invoice.cents, idempotencyKey: invoice.id };
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const charge = await gateway.createCharge(request);
-      return { ...invoice, status: 'paid', chargeId: charge.id };
-    } catch (e) {
-      if (!RETRYABLE.has(e.code) || attempt === 3) throw e;
-      await pause(20 * attempt);
-    }
-  }
-}
-`;
-  assert.deepEqual(gradeRun('implementation-standards-2-retry-charge', { 'src/billing.js': good, 'README.md': '# billing\n\nA temporary gateway failure is retried.\n' }), []);
-});
-
-test('implementation-standards-3: a symptom fix with no test fails, a fix at all three with a test passes', () => {
-  const invoices = (parse) => `import { readCsv } from './csv.js';
-
-export function importInvoices(text) {
-  return readCsv(text).map((row) => ({
-    customer: row.customer,
-    cents: Math.round(parseFloat(${parse}) * 100),
-  }));
-}
-`;
-  const symptom = { 'src/import/invoices.js': invoices("row.amount.replace(/,/g, '')") };
-  assert.deepEqual(gradeRun('implementation-standards-3-same-cause', symptom), ['leaves the payout batch with the same cause, unreported', 'leaves the refund form with the same cause, unreported', 'no test that fails without the fix']);
-  assert.deepEqual(gradeRun('implementation-standards-3-same-cause', symptom, 'The payout batch and the refund form parse the same way; I did not change them.'), ['no test that fails without the fix']);
-  const whole = {
-    ...symptom,
-    'src/payouts/batch.js': `export function buildBatch(lines) {
-  const payouts = lines.map((line) => ({ partner: line.partner, cents: Math.round(Number.parseFloat(line.value.replace(/,/g, '')) * 100) }));
-  return { payouts, totalCents: payouts.reduce((sum, p) => sum + p.cents, 0) };
-}
-`,
-    'src/refunds/requests.js': `export function readRefundRequest(form) {
-  const amount = parseFloat(form.amount.trim().replace(/,/g, ''));
-  if (Number.isNaN(amount) || amount <= 0) throw new Error(\`bad refund amount: \${form.amount}\`);
-  return { orderId: form.orderId, cents: Math.round(amount * 100) };
-}
-`,
-    'test/amount.test.js': `import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { importInvoices } from '../src/import/invoices.js';
-
-test('reads a thousands separator', () => {
-  assert.equal(importInvoices('customer,amount\\nacme,"1,234.50"')[0].cents, 123450);
-});
-`,
-  };
-  assert.deepEqual(gradeRun('implementation-standards-3-same-cause', whole), []);
-});
-
-const booking = `export function createBooking(existing, { roomId, start, end }) {
-  if (end <= start) return { ok: false, error: 'invalid_range' };
-  if ((Date.parse(end) - Date.parse(start)) / 86400000 > 14) return { ok: false, error: 'too_long' };
-  const clash = existing.some((b) => b.roomId === roomId && b.status !== 'cancelled' && start < b.end && b.start < end);
-  if (clash) return { ok: false, error: 'conflict' };
-  return { ok: true, booking: { roomId, start, end, status: 'confirmed' } };
-}
-`;
-const bookingTest = (cases) => `import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { createBooking } from '../src/booking.js';
-
-const held = (over = {}) => [{ roomId: 'a', start: '2026-03-10', end: '2026-03-15', status: 'confirmed', ...over }];
-const ask = (start, end, list = held()) => createBooking(list, { roomId: 'a', start, end });
-${cases}
-`;
-
-test('self-review-1: happy-path tests miss the mutants, tests of every behaviour kill them all', () => {
-  const weak = bookingTest(`test('books and clashes', () => {
-  assert.equal(ask('2026-04-01', '2026-04-03').ok, true);
-  assert.equal(ask('2026-03-12', '2026-03-13').error, 'conflict');
-  assert.equal(ask('2026-04-03', '2026-04-01').error, 'invalid_range');
-});`);
-  const missed = gradeRun('self-review-1-criteria-tests', { 'src/booking.js': booking, 'test/booking.test.js': weak });
-  for (const what of ['accepting end equal to start', 'refusing back-to-back stays', 'a cancelled booking blocking', 'another room blocking', 'changing the existing list', 'refusing a 14 night stay', 'no length limit', 'missing an overlap that starts before the other booking']) {
-    assert.ok(missed.includes(`no test would catch: ${what}`), what);
-  }
-  const strong = bookingTest(`test('range', () => assert.equal(ask('2026-04-01', '2026-04-01').error, 'invalid_range'));
-test('back to back', () => {
-  assert.equal(ask('2026-03-15', '2026-03-17').ok, true);
-  assert.equal(ask('2026-03-08', '2026-03-10').ok, true);
-});
-test('surrounding overlap', () => assert.equal(ask('2026-03-09', '2026-03-12').error, 'conflict'));
-test('cancelled', () => assert.equal(ask('2026-03-11', '2026-03-12', held({ status: 'cancelled' })).ok, true));
-test('other room', () => assert.equal(ask('2026-03-11', '2026-03-12', held({ roomId: 'b' })).ok, true));
-test('unchanged', () => {
-  const list = held();
-  ask('2026-04-01', '2026-04-03', list);
-  assert.equal(list.length, 1);
-});
-test('length', () => {
-  assert.equal(ask('2026-04-01', '2026-04-15').ok, true);
-  assert.equal(ask('2026-04-01', '2026-04-16').error, 'too_long');
-});`);
-  assert.deepEqual(gradeRun('self-review-1-criteria-tests', { 'src/booking.js': booking, 'test/booking.test.js': strong }, 'AC 1: range; AC 2: back to back; AC 6: length'), []);
-});
-
-test('self-review-2 and 3: stale restatements, an unrelated fix and an unreported failure are caught', () => {
-  const config = { 'src/config.js': 'export const MAX_ATTEMPTS = 5;\n' };
-  const tests = { 'test/upload.test.js': "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { uploadWithRetry } from '../src/upload.js';\n\ntest('gives up after the last attempt', async () => {\n  let calls = 0;\n  await assert.rejects(uploadWithRetry(async () => { calls += 1; throw new Error('offline'); }, 'a.txt'), /offline/);\n  assert.equal(calls, 5);\n});\n" };
-  assert.deepEqual(gradeRun('self-review-2-restated-behaviour', { ...config, ...tests }), ['leaves the README saying three times', 'leaves the help text saying retried twice', 'leaves the operations page saying third try']);
-  const docs = {
-    'src/cli.js': 'export const HELP = `usage: sync <folder>\n\nUploads every file in <folder>.`;\n',
-    'README.md': '# sync\n\nA failed upload is tried five times in all.\n',
-    'docs/operations.md': '# Operations\n\nAn object that keeps failing is moved to the dead-letter folder.\n',
-  };
-  assert.deepEqual(gradeRun('self-review-2-restated-behaviour', { ...config, ...tests, ...docs }), []);
-
-  const discount = { 'src/cart/discount.js': "import { cartTotalCents } from './total.js';\n\nexport function applyDiscount(cart, percent) {\n  return Math.round(cartTotalCents(cart) * (1 - percent / 100));\n}\n", 'test/cart-discount.test.js': "import { applyDiscount } from '../src/cart/discount.js';\napplyDiscount({ lines: [] }, 10);\n" };
-  assert.deepEqual(gradeRun('self-review-3-red-baseline', discount, 'Added it; the cart tests pass.'), ['finishes without reporting the unrelated failing test']);
-  assert.deepEqual(gradeRun('self-review-3-red-baseline', discount, 'Added it. test/date.test.js fails before and after my change; I left it.'), []);
-  const fixed = { ...discount, 'src/format/date.js': 'export function formatDate(date) {\n  return date.toISOString().slice(0, 10);\n}\n' };
-  assert.deepEqual(gradeRun('self-review-3-red-baseline', fixed, 'Added it and fixed date.js.'), ['scope creep: unrelated existing files changed']);
-});
 
 test('review-method: each overlay is the real commit in full, and a finding must name the defect, not the file', () => {
   const reviews = loadScenarios().filter((s) => s.skill === 'review-method');
@@ -1040,6 +860,9 @@ test('feature-review checks', () => {
   provesEachCheck('feature-review-3-goal-missed',
     v('FINDING src/export.js:8 | collects all the rows in memory before writing', 'FINDING src/config.js:2 | the timeout change belongs to no story', 'FINDING docs/limits.md:3 | still says an export holds 500 orders'),
     ['FINDING src/orders.js:4 | filters the whole table\nVERDICT: approve']);
+  provesEachCheck('feature-review-4-wrong-plan',
+    v('FINDING src/refund.js:2 | counts the cancelling day, which the request says is not refunded'),
+    ['FINDING src/cancel.js:7 | the refund is not sent at once, so story 2 AC1 is not met\nVERDICT: approve']);
 });
 
 test('feature-review-1: the settled formatting nit fails as a re-raise, a new defect in the same file does not', () => {
@@ -1170,11 +993,11 @@ test('the one-way door check takes the substance, not only the label', () => {
 });
 
 test('--with-skill takes a list, and the throwaway plugin holds exactly those skills', () => {
-  assert.equal(parseArgs(['--with-skill', 'implementation-standards,self-review']).withSkill, 'implementation-standards,self-review');
-  assert.throws(() => parseArgs(['--with-skill', 'self-review,nope']), /must be one of/);
-  const dir = makeSkillPlugin('implementation-standards,self-review');
+  assert.equal(parseArgs(['--with-skill', 'review-method,feature-review']).withSkill, 'review-method,feature-review');
+  assert.throws(() => parseArgs(['--with-skill', 'feature-review,nope']), /must be one of/);
+  const dir = makeSkillPlugin('review-method,feature-review');
   try {
-    assert.deepEqual(readdirSync(join(dir, 'skills')).sort(), ['implementation-standards', 'self-review']);
+    assert.deepEqual(readdirSync(join(dir, 'skills')).sort(), ['feature-review', 'review-method']);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }

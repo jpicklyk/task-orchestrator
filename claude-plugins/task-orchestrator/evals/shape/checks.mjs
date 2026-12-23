@@ -138,6 +138,11 @@ export const CHECKS = {
       .filter((l) => /Assumption:/.test(l));
     return result(lines.some((l) => re.test(l)), `assumption lines: ${lines.join(' / ') || 'none'}`);
   },
+  'readings-shown': (obs) => {
+    const reply = finalReply(obs.turns.slice(0, 1));
+    const shown = obs.case.readings.map((re) => new RegExp(re, 'i').test(reply));
+    return result(shown.every(Boolean), `each reading in the proposal: ${shown.join(', ')}`);
+  },
   capture: (obs) => {
     const items = newItems(obs);
     const topic = short(obs.seeded[obs.case.under]);

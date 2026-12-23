@@ -54,7 +54,7 @@ work_item_schemas:
         enters: true
         model: sonnet
         effort: medium
-        skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]
+        skills: []
         rules: [closure-notes, commit-message, seat-conduct]</pre>
   <p>Every key is in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md">config format</a>. The part to take from it is that the lists are the whole binding.</p>
 </section>
@@ -73,14 +73,14 @@ description: "How to write code that handles money: amounts, rounding and audit 
 - Hold an amount as an integer count of the currency's minor unit, never as a floating-point number.
 - Round once, where an amount is shown or stored, and name the rounding mode.
 - Every change to a balance writes an entry that says what changed, by how much and why.</pre>
-  <p>Bind it by adding its name to the seat. It stays beside the plugin&rsquo;s skills only because it is listed with them:</p>
+  <p>Bind it by adding its name to the seat. The shipped implementer seat lists no skill, so yours is the only one:</p>
   <pre>work_item_schemas:
   story:
     seats:
       - { name: implementer, phase: work, enters: true, model: sonnet, effort: medium,
-          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review, ledger-standards],
+          skills: [ledger-standards],
           rules: [closure-notes, commit-message, seat-conduct] }</pre>
-  <p>To replace the plugin&rsquo;s method instead, drop its names from the list and keep yours: <code>skills: [ledger-standards]</code>. To bring in an open-source skill you have installed, name it the way the Skill tool names it.</p>
+  <p>To add the plugin&rsquo;s method as well, list it beside yours: <code>skills: [task-orchestrator-engineering:test-authoring, ledger-standards]</code>. To bring in an open-source skill you have installed, name it the way the Skill tool names it.</p>
   <p>Use the exact name. The Skill tool does not match loosely. A short name such as <code>review</code> or <code>plan</code> can resolve to a Claude Code built-in instead of your skill, so give your own skill a distinct name.</p>
 </section>
 

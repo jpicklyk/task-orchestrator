@@ -116,7 +116,7 @@ work_item_schemas:
         role: queue
         required: true
         description: "Lean feature-level summary - the goal and a non-goals pointer."
-        guidance: "Keep this lean - target under 1k chars. Cover: (1) the goal in 2-3 sentences, (2) a pointer to where non-goals and alternatives are recorded. Each child's acceptance criteria are in its own acceptance-criteria note, not here."
+        guidance: "Keep this lean - target under 1k chars. Cover: (1) the user's request in their own words, or a pointer to where it is kept, since the review judges the result against it, (2) the goal in 2-3 sentences, (3) a pointer to where non-goals and alternatives are recorded. Each child's acceptance criteria are in its own acceptance-criteria note, not here."
       - key: implementation-notes
         role: work
         required: true
@@ -132,8 +132,8 @@ work_item_schemas:
         purpose: findings-register
         role: review
         required: true
-        description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
-        guidance: "Record each finding once, tagged spec or standards. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
+        description: "The feature review - what was asked for and learned, with the goal and every child's acceptance criteria as guides, and coherence across children."
+        guidance: "Record each finding once, tagged spec or standards. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child, or `AC n: overtaken (<what was learned>)`. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 ### Bug Fix Template

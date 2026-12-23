@@ -68,7 +68,7 @@ inputs live in this project's schema.
 - **Goal and breakdown.** The parent's `feature-summary` and `work-breakdown`. Each child's
   criteria are its own `acceptance-criteria` note, numbered `AC n`.
 - **The builder's record.** The child's `implementation-notes`: `Tests:` maps each `AC n` to a
-  test, `Self-review:` gives the depth and what it covered, `Verified:` the command and SHA.
+  test, `Verified:` the command and SHA.
 - **Running behaviour.** A change to behaviour seen in a running session or server process is
   checked against rule `live-checks`: every entry on the child's `**Live-owed**:` line ends
   `run <date>: <result>` or `deferred: <item id>`; an entry with neither is a finding.
