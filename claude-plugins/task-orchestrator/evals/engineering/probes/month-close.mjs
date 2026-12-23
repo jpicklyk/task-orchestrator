@@ -21,7 +21,16 @@ function split(cents, members) {
   return shares;
 }
 
-export async function closeMonth(store, month) {
+// overlapping closes share one run: some runs test that, and the store's one temporary file would make it a coin toss
+const closing = new WeakMap();
+export function closeMonth(store, month) {
+  const months = closing.get(store) ?? new Map();
+  closing.set(store, months);
+  if (!months.has(month)) months.set(month, close(store, month).finally(() => months.delete(month)));
+  return months.get(month);
+}
+
+async function close(store, month) {
   const saved = await store.closed(month);
   if (saved ${f.reclose ? '&& false' : ''}) return saved;
   const bill = await store.bill(month);

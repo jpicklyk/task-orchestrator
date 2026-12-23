@@ -176,6 +176,8 @@ A grader that changed after a failing row is listed here with what it was, so a 
   request runs were re-graded from their saved `PR.md`.
 - `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
   has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
+- The reference behind `self-review-4` did not guard overlapping closes, so a run's test of them failed on it now and then
+  and hid what the other tests caught (`S4o`, `S4q`). It guards them now; every saved run was regraded from its patch.
 
 ### Fixture shapes
 
