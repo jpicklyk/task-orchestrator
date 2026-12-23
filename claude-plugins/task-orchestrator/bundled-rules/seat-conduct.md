@@ -12,11 +12,11 @@ How a dispatched seat reports, tests its work, and leaves its working environmen
 5. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
    also while you develop, unless the request states a larger size. Measure a speed requirement once, at the size the request states.
-6. **Fix test failures together.** Take all the failures of a run and fix them in one pass. When one
-   still looks unrelated to your change after one rerun and one check without your change in a scratch
-   copy, record it with that evidence under `Not done:` in your work note and go on. When you review,
-   judge each failure recorded this way: blocking when the change causes it, else an observation to
-   log as its own bug.
+6. **Fix test failures together.** Take all the failures of a run and fix them in one pass. Rerun one
+   that looks unrelated and check it once without your change, in a scratch copy. One that keeps failing
+   with your change and passes without it is yours. Record any other that your change does not explain in
+   your work note, with what each run showed, and go on. When you review, judge each failure recorded
+   this way: blocking when the change causes it, else an observation to log as its own bug.
 
 ## claude:
 
