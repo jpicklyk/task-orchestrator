@@ -50,11 +50,6 @@ The session context comes first: a `## Setup Status` section means not set up; `
 {"tool": "config", "op": "get", "args": {"rootId": "9f3a1c22"}}
 ```
 
-Two things put that config behind:
-
-- Its template's recorded version is lower than the shipped one: `software-delivery` 3 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
-- It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.
-
 **Not set up:** look for work that has no project anchor. Read the anchors, ignoring any tagged `personal-root`:
 
 ```to-call
@@ -85,3 +80,8 @@ A session notice that names `/task-orchestrator:start` with `--user` asks for th
 ## Already set up
 
 Say, in a few lines: the root's name and id, the connection, and the recorded template or that none is recorded. Then name the next step: `/task-orchestrator:learn` for a tour, `/task-orchestrator:shape` to plan the first work, and for a single fix this session does itself one item of the lightest declared type, through `/task-orchestrator:create-item`. When the config is behind, also say how and offer to upgrade it; otherwise say nothing about upgrades. Write nothing, and stop. On a yes, invoke `task-orchestrator:manage-schemas` with `args` `upgrade` through the Skill tool (it has no typed command).
+
+Two things put that config behind:
+
+- Its template's recorded version is lower than the shipped one: `software-delivery` 3 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
+- It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.

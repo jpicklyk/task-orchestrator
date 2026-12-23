@@ -245,3 +245,19 @@ was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on t
 | b6-typed-set-up | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | none |
 | b7-typed-rerun | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | init |
 | b8-typed-director-entry | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | init |
+| b2-set-up | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | pass | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| b2-set-up | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-2 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-2 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-3 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-3 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-2 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-3 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-4 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
