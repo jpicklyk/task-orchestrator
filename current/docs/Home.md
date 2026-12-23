@@ -9,6 +9,7 @@ Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-
 | Guide | Read it to |
 |-------|------------|
 | [Quick Start](quick-start.md) | Install the server and the plugin, and create a first item |
+| [Getting the Most out of TO](getting-the-most.md) | Decide when to use it, how to brief it, and where your time counts |
 | [Bare MCP](integration-guides/bare-mcp.md) | Use the tools from any MCP client, without the plugin |
 | [Workflow Guide](workflow-guide.md) | Learn how the calls fit together: roles, notes, dependencies, runs and decisions |
 | [Plan Mode and Tracking](plan-mode-and-tracking.md) | See how an approved plan becomes items on the board, and what `plan_approval` does next |
