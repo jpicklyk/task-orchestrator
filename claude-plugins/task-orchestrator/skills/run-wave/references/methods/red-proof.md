@@ -31,7 +31,7 @@ carrying `ownedTestsPattern`), never as the whole suite.
 `redProof.commands` only when a file of that item's `[<short>]`-tagged commits matches one of its patterns; an
 entry without `appliesTo` applies to every item. A run where no item keeps a command and no shape takes a turn
 asks no red-proof judgement. Entries that reach you still carry their `appliesTo`. The verify output's top-level `knownRed` lists tests already known red (each with `expires` or
-`tracking`): report them once, do not triage them as regressions.
+`tracking`): report them once, do not triage them as regressions. A failure the seat recorded in its work note as unrelated to its change does not make `ok` false either: list it in `gaps`, for the review to judge.
 
 ## Applying a mutation or a narrowest revert in the scratch copy
 
