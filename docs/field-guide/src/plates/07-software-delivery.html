@@ -75,7 +75,7 @@
   </div>
   <h3>How the review works</h3>
   <ul>
-    <li><strong>One review, of the whole.</strong> It starts after every story is done and judges the merged result against the feature&rsquo;s goal and every story&rsquo;s acceptance criteria. The stories have no review of their own; each implementer checks its own work instead.</li>
+    <li><strong>One review, of the whole.</strong> It starts after every story is done and judges the merged result against what you asked for and what was learned while building. The goal and the stories&rsquo; criteria guide it but do not limit it. The stories have no review of their own; each implementer checks its own work instead.</li>
     <li><strong>A separate reviewer.</strong> The reviewer is another agent, declared as a seat (<code>opus</code> at <code>medium</code> effort in the template), bound to the rules <code>review-scoping</code>, <code>review-cited-claims</code> and <code>seat-conduct</code>.</li>
     <li><strong>A register, then a verdict.</strong> One line per finding, <code>B1:</code> for a blocking finding and <code>O1:</code> for an observation, ending in exactly one of <code>Verdict: Pass</code>, <code>Verdict: Pass with observations</code> or <code>Verdict: Fail</code>.</li>
     <li><strong>Every finding is settled.</strong> The orchestrator writes one line per finding in <code>orchestrator-confirmation</code>, ending <code>N of N disposed</code>. A blocking finding counts only as fixed. The original reviewer re-checks the fixes.</li>

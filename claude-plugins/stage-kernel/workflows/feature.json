@@ -22,7 +22,6 @@
         {
           "id": "build",
           "enter": {
-            "skills": ["task-orchestrator-engineering:implementation-standards", "task-orchestrator-engineering:self-review"],
             "rules": ["closure-notes", "zero-warnings"]
           },
           "evidence": [

@@ -92,7 +92,7 @@ work_item_schemas:
         seat: orchestrator
         purpose: goal
         description: "The feature's goal."
-        guidance: "The goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
+        guidance: "Start with the user's request in their own words, or a pointer to where it is kept: the review judges the result against it. Then the goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
       - key: work-breakdown
         role: queue
         required: true

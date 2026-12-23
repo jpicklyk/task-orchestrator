@@ -99,12 +99,6 @@ test('S6: the engineering skills number scenarios without a literal id form', ()
   lacks(engineeringSkill('planning-standards', 'SKILL.md'), ['S1, S2'], 'planning-standards');
 });
 
-test('S7: implementation-standards says what happens to code built to answer a question', () => {
-  const s = section(engineeringSkill('implementation-standards', 'SKILL.md'), '## Code built to answer a question');
-  holds(oneLine(s), ['probe', 'these standards', 'agreed plan', "change's report"], 'the section');
-  lacks(s, ['grammar.', '`implementation-notes`', '`session-tracking`', '`closure-notes`', 'purpose'], 'the section');
-});
-
 test('S8: the example schemas ask for the findings-register grammar, not a verdict line per axis', () => {
   for (const f of ['example-schemas.md', 'create-workflow.md']) {
     const s = skill('manage-schemas', 'references', f);

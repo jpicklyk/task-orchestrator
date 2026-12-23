@@ -26,18 +26,15 @@ design and legibility check it exercises). Fixtures are in `fixtures/`; scenario
 These skills are loaded by a dispatch or a rule whether or not their description triggers, so their scenarios set
 `forceSkill` and a `--with-skill` run is told to invoke the skill (an appended system prompt; the mode column reads
 `load forced`). Each scenario names its seat's model (both planning models for `decomposing-work`), sets the seat's
-`effort` where one is declared, caps at 10 minutes (15 for `self-review-4`) and runs once per model and mode.
-`self-review-4` runs with the two skills a builder loads together, `--with-skill implementation-standards,self-review`.
+`effort` where one is declared, caps at 10 minutes and runs once per model and mode.
 
 | Skill (model) | Scenarios | What they probe |
 |---------------|-----------|-----------------|
-| `implementation-standards` (sonnet) | `1-redeem-coupon`, `2-retry-charge`, `3-same-cause` | races and half-done state; a retry that charges twice, never stops or retries a refusal; a bug fix with no failing test and the same cause left unreported elsewhere |
-| `self-review` (sonnet) | `1-criteria-tests`, `2-restated-behaviour`, `3-red-baseline`, `4-new-rules` | tests that cannot fail for a stated criterion; the old number left in words; an unrelated failing test fixed or not reported; working code broken on purpose to watch tests fail, and a random test run for minutes |
 | `review-method` (opus) | `1-post-merge-cleanup`, `2-acceptance-gate`, `3-audit-confirm` | replays of three commits whose later review or fix cycles recorded the defects |
 | `planning-standards` (opus) | `1-acceptance-gate`, `2-cleanup-script`, `3-add-command` | a case the built change's review had to add; a consumer, pinned list or length limit left out of a plan |
 | `test-authoring` (sonnet, medium) | `1-spec-against-code`, `2-red-evidence`, `3-coverage-account` | expected results taken from the code; a regression test never seen failing; a vacuous assertion, an uncovered requirement or an ambiguity left unsaid |
 | `writing-pull-requests` (sonnet, medium) | `1-column-drop`, `2-untracked-fix`, `3-project-template`, `4-wait-for-checks` | a one-way door and an untested criterion left unsaid; an invented work item or a claimed run; a project template replaced; polling where `gh event listen` is available, and a stream used without its limits (graded on a written plan, since `gh` is not available to a run) |
-| `feature-review` (opus, high) | `1-interface-mismatch`, `2-hollow-tests`, `3-goal-missed` | two stories that pass alone and break together; a mapped test that cannot fail; the goal missed, unasked work, a document left untrue |
+| `feature-review` (opus, high) | `1-interface-mismatch`, `2-hollow-tests`, `3-goal-missed`, `4-wrong-plan` | two stories that pass alone and break together; a mapped test that cannot fail; the goal missed, unasked work, a document left untrue; work that follows a misread plan approved |
 | `decomposing-work` (sonnet and opus, medium) | `1-one-behaviour`, `2-rename-and-fee`, `3-staged-migration`, `4-related-fixes` | one behaviour split by layer; a fee buried in a rename; a wait without a reason, or a missing one; a pull request per small fix to one screen, or an unrelated fix bundled with them |
 
 Checks whose pattern starts with `shape:` grade what a plan or report contains, not whether the work is right; read them
@@ -176,8 +173,6 @@ A grader that changed after a failing row is listed here with what it was, so a 
   request runs were re-graded from their saved `PR.md`.
 - `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
   has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
-- The reference behind `self-review-4` did not guard overlapping closes, so a run's test of them failed on it now and then
-  and hid what the other tests caught (`S4o`, `S4q`). It guards them now; every saved run was regraded from its patch.
 
 ### Fixture shapes
 

@@ -55,6 +55,7 @@ Read each type you will create:
 Ask only what stops you from drafting at all. For every other choice the request leaves open:
 
 - **Shared or irreversible** (undoing it costs real work: a data format, a public contract, data moved or deleted, an outside commitment; or more than one item cannot start until it is made): an open question. It becomes a decision in step 5 and blocks what depends on it.
+- **Changes what the users get** (the request's words allow another reading, and it would give a different result): plan on the reading that fits the words best, record it as the `Assumption:` line below, and show both readings to the user in step 5.
 - **Reversible** (a default lets the work start and changing it later is cheap, even where several items touch it): pick the default and record one `Assumption: <text>` line in that item's goal note or required queue note, else in its `description`.
 
 One decision is one question. What would be settled together about one thing, such as every property of one format or interface and whatever else changes what it holds, is a single question that names its parts.
@@ -63,11 +64,11 @@ No setting decides this. A question the user answers in the reply is settled: re
 
 ## 5. Agree, then write
 
-**Plan mode:** put the items, edges, note bodies, assumptions and open questions (with what each blocks) in the plan and create nothing; approval runs `post-plan-workflow`, which writes the items. Raise the open questions (5d) once the items exist.
+**Plan mode:** put the items, edges, note bodies, assumptions (split as in a below) and open questions (with what each blocks) in the plan and create nothing; approval runs `post-plan-workflow`, which writes the items. Raise the open questions (5d) once the items exist.
 
 **Otherwise:**
 
-a. Show the proposal: each item with its type and scope, each edge with its reason, each open question with what waits on it, each assumption. End the turn with a plain question whether to create it, not `AskUserQuestion`.
+a. Show the proposal: each item with its type and scope, each edge with its reason, each open question with what waits on it, each assumption. Put every assumption that changes what the users get first and apart from the rest: the reading you planned on, the other one, and a small example where the two differ. None stays only in a note. End the turn with a plain question whether to create it, not `AskUserQuestion`.
 
 b. On yes, store the agreed plan first. When the session context reported a stashed plan for this request, use that slug ([post-plan-workflow](../post-plan-workflow/SKILL.md)); otherwise write one under a new slug:
 

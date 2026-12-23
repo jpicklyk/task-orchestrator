@@ -45,7 +45,7 @@ describe('the gate', () => {
   test('entering a stage returns its skills, rules and checklist', () => {
     const r = drive(planned);
     expect(r.result!.stage).toBe('build');
-    expect(r.result!.skills).toContain('task-orchestrator-engineering:implementation-standards');
+    expect(r.result!.skills ?? []).toEqual([]);
     expect((r.result!.rules as any[])[0]).toEqual({ name: 'closure-notes', text: def.rules!['closure-notes'] });
     expect((r.result!.checklist as any[]).map((c) => [c.key, c.done])).toEqual([['tests', false], ['handoff', false]]);
   });

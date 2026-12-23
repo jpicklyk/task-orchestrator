@@ -103,6 +103,14 @@ test('separate-items needs the exact count and no invented parent', () => {
   assert.equal(ok('separate-items', at(a, { ...b, parentId: 'aaa00000' })), false);
 });
 
+test('readings-shown needs both readings in the proposal, not only in what follows the yes', () => {
+  const says = (text) => [{ type: 'result', result: text }];
+  const at = (...turns) => obs({ case: { readings: ['original', 'running'] }, turns });
+  const both = says('2% of the original amount; the other reading is 2% of the running balance');
+  assert.equal(ok('readings-shown', at(both, says('created'))), true);
+  assert.equal(ok('readings-shown', at(says('2% of the original amount'), both)), false);
+});
+
 test('schema-free items carry no notes', () => {
   const free = item('fre00000', 'Serializer', { schema: [], notes: [] });
   assert.equal(ok('schema-free', obs({ items: [free] })), true);

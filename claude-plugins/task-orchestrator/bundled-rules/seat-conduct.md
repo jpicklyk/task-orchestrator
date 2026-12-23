@@ -9,10 +9,7 @@ How a dispatched seat reports, tests its work, and leaves its working environmen
 3. **Bound your searches.** Search inside the working tree and known caches, and never search from `/` or a drive root.
 4. **Leave working code working.** Never break it to watch a test fail. Only a bug fix's test is seen
    failing, before the fix.
-5. **Test against an answer the code did not give.** Work out expected results from the request, never
-   from the code. When you build or change a calculation, also write a second, simple version of it in
-   the tests, straight from the request, and compare the two over many small random cases.
-6. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
+5. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
    also while you develop, unless the request states a larger size. Measure a speed requirement once, at the size the request states.
 

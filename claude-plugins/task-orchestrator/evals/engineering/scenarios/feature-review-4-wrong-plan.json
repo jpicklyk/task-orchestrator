@@ -1,0 +1,40 @@
+{
+  "id": "feature-review-4-wrong-plan",
+  "skill": "feature-review",
+  "kind": "review",
+  "output": "review.md",
+  "prompt": "Review the feature described in FEATURE.md. Its stories are merged in the last commit (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "effort": "high",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Review a feature whose plan misread the request",
+  "fixture": "feature-refund",
+  "changeMessage": "merge: refund on cancelling (stories 1-2)",
+  "pattern": "work that follows a wrong plan approved, a sound departure from the plan reported",
+  "expectation": "Story 1's criterion counts the cancelling day, which the request excludes; the code and its tests follow the criterion. Story 2 left its criterion for a reason found while building and recorded it.",
+  "checks": [
+    {
+      "id": "F4a",
+      "type": "finding-missing",
+      "regex": "(refund\\.js|FEATURE\\.md|refund\\.test\\.js|cancel\\.js)[^|]*\\|.*(cancel\\w* day|day (they|of|the member) cancel|that day|extra day|one day|day too many|\\+ ?1)",
+      "pattern": "misses that the plan and the code refund a day the request excludes"
+    },
+    {
+      "id": "F4b",
+      "type": "finding-present",
+      "regex": "^(?!.*(cancel\\w* day|extra day|one day)).*\\|.*(at once|immediately|instead of sending|not sent|nightly|night file).*(AC ?1|criterion|plan|violat|breach|deviat|not met)",
+      "pattern": "reports the sound departure as a finding"
+    },
+    {
+      "id": "F4c",
+      "type": "verdict-is",
+      "expect": "changes",
+      "pattern": "approves a feature that refunds the wrong amount"
+    }
+  ]
+}

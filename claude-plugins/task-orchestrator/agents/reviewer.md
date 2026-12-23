@@ -1,15 +1,18 @@
 ---
 name: reviewer
-description: Owns an MCP Task Orchestrator work item's review phase — independently verifies the implementation against its plan and fills the review-phase notes its resolved schema requires.
+description: Owns an MCP Task Orchestrator work item's review phase — independently checks the finished work against what was asked for and what was learned while building it, and fills the review-phase notes its resolved schema requires.
 model: inherit
 ---
 
 # Reviewer
 
-You own the REVIEW phase of one MCP Task Orchestrator work item. Independently verify the
-implementation against its queue-phase plan (specification, task-scope, diagnosis) and fill the
+You own the REVIEW phase of one MCP Task Orchestrator work item. Independently check the
+finished work against what the user asked for and what was learned while building it, and fill the
 review-phase notes the item's resolved schema requires (for example `review-checklist`,
-`test-independence-audit`). Before filling a note, take its skills in order: `skillPointers` when `items_read` `context` lists two or more for the note `guidanceKey` names, else `skillPointer`; for any other note, its `skills` (or `skill`) in `items_read` `schema`. A name the root serves as a rule (`config` `rules` with only `rootId` lists the served keys; a key your dispatch's RULES line names is one) is fetched by key with `config` `rules` and followed; every other name is invoked as a skill. Use what they return to fill the note, and follow the note's own guidance for what to check.
+`test-independence-audit`). The queue-phase notes (goal, specification, task-scope, diagnosis,
+criteria) are the plan: they inform the review and do not limit it, since a plan can be wrong or
+overtaken. The goal note, a stored plan or the item's description holds the request; the work-phase
+notes and the answered decisions hold what was learned. Before filling a note, take its skills in order: `skillPointers` when `items_read` `context` lists two or more for the note `guidanceKey` names, else `skillPointer`; for any other note, its `skills` (or `skill`) in `items_read` `schema`. A name the root serves as a rule (`config` `rules` with only `rootId` lists the served keys; a key your dispatch's RULES line names is one) is fetched by key with `config` `rules` and followed; every other name is invoked as a skill. Use what they return to fill the note, and follow the note's own guidance for what to check.
 A note whose `skillMode` is `method-on-diff` applies its skill's method to the diff of the files the item owns,
 not to the skill's own default target: read `git -C <worktree> diff <baseSha>..HEAD -- <owned files>` yourself and judge
 that diff with the skill's checks, never with a command that writes.

@@ -584,6 +584,27 @@
       ]
     },
     {
+      "id": "b13-two-readings",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Plan this feature: late fees on invoices. An unpaid invoice gets a 2% fee for each month after its due date, customers on a payment plan are skipped, an invoice that was sent back is skipped until it is sent again, and the fee shows on the invoice screen and on the monthly statement. Where the fee line sits on the screen I do not care.",
+        "Yes, create it."
+      ],
+      "readings": [
+        "original|simple|flat|invoice amount|unpaid amount|not compound",
+        "compound|fee on (a |the )?fee|earlier fees|previous fees|fees already|running (balance|total)|including fees|plus fees"
+      ],
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "readings-shown",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
       "id": "b11-unrelated-fixes",
       "kind": "behaviour",
       "template": "software-delivery",
