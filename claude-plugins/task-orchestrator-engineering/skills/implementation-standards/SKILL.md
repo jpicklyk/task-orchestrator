@@ -60,7 +60,7 @@ Work through these steps in order. Each step is short here; its reference file h
   test by reading it: name the wrong behaviour it would catch.
 - A random or repeated test runs a small fixed number of seeded cases, so the normal test run stays
   quick, and compares with a calculation written from the requirement, not with the code's own. When
-  the task asks for a longer run, run it once, at a size that finishes within a minute unless the
+  the task asks for a longer run, run it once, at a size that takes about half a minute unless the
   task names the size.
 
 ## Code built to answer a question
