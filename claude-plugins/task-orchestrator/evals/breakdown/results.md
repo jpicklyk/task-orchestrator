@@ -27,7 +27,7 @@ Scenario 5 shows the line is present after compaction and the skill loads, not t
 
 Rows at sha 9cd8a03c1 used a scenario defect: the plan stated the release and the production check as a condition on the
 deletion, and most runs made that a fourth child. The reworded plan makes it part of the first piece; the `before, reworded
-plan` rows are the baseline for the `after grouping` rows. Both sets pass, so these scenarios show no harm from the new
+plan` rows are the baseline for the `after grouping` and `final text` rows. All of them pass, so these scenarios show no harm from the new
 sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did not answer, not a model result.
 
 | scenario | date | sha | plugin | observed model | result | breakdown loaded | children | blocks edges |
@@ -99,3 +99,13 @@ sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did n
 | 4-after-compaction | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | no | 3 | 1 |
 | 5-compaction-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | yes | 3 | 1 |
 | 5-compaction-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | yes | 3 | 0 |
+| 4-after-compaction | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | pass | yes | 3 | 1 |

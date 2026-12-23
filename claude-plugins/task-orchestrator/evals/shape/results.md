@@ -10,11 +10,12 @@ Opus at 49cb304e6 is a lost connection during the compaction turn, so nothing wa
 
 The review of that change led to a second round. b1, b2, b4, b8 and b9 now put the wait inside the first piece, because as a
 condition it often became an item of its own, and b12 joins b10 so that one related-fixes case does not use the skill's own
-example. `after review fixes` is the final text at 094982821; `before, second round` is the old text on the same cases, run
+example. `after review fixes` is the text at 094982821; `final text` adds one clause to the breakdown skill; `before, second round` is the old text on the same cases, run
 with `--plugin-dir` on a checkout of 5155f5372, so its sha names the graders. b12 tells the two texts apart on both models:
-four and five items before, one after. b5 on Sonnet failed once on the final text, on a plan written but not adopted; the
+four and five items before, one after. b5 on Sonnet failed once at 094982821, on a plan written but not adopted; the
 `b5 sample` rows are three more runs of each text, all passing. `children-and-edge` checks the edge and at least two
-children, not the count: Sonnet still makes a separate reading item in b2 and b4.
+children, not the count: on Sonnet, b4 has a separate reading item on both texts, and b2 had one in one of its two runs on
+the new text and none in its run on the old.
 
 | Case | Date | Commit | Label | Model | Effort | Result | Shape loaded |
 |---|---|---|---|---|---|---|---|
@@ -286,3 +287,11 @@ children, not the count: Sonnet still makes a separate reading item in b2 and b4
 | b5-one-change | 2026-12-23 | 094982821 | after, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
 | b5-one-change | 2026-12-23 | 094982821 | before, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
 | b5-one-change | 2026-12-23 | 094982821 | after, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
