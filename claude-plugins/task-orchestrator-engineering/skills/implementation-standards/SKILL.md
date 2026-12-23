@@ -1,6 +1,6 @@
 ---
 name: implementation-standards
-description: "Standards for building a code change. Use when writing new production code or changing existing code (a feature, a bug fix, a refactoring, a change to shared code), and before reporting the change as done."
+description: "Standards for building a code change, for a project that wants its builders held to them. Load only when your assignment, the seat's skill list, a project rule or the user names it; writing code does not call for it by itself."
 user-invocable: false
 ---
 

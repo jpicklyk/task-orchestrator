@@ -1,6 +1,6 @@
 ---
 name: self-review
-description: "The builder's check of its own change. Use after building and testing a change and before reporting it done, whether or not an independent review follows."
+description: "A checklist for a builder's own change, for a project that wants a written self-review. Load only when your assignment, the seat's skill list, a project rule or the user names it; finishing a change does not call for it by itself."
 user-invocable: false
 ---
 
