@@ -25,10 +25,20 @@ Work through these steps in order. Each step is short here; its reference file h
 2. **Fit local patterns.** Match the naming, layout, error style, logging style, test style and
    dependency choices of the code around the change. Detail:
    [reuse and local patterns](references/reuse-and-local-patterns.md).
-3. **On a bug fix, reproduce it in a test first.** When the regression test is yours to write,
-   write it from the bug's reproduction and see it fail against the unfixed code before the
-   fix, then fix and see it pass. Detail: [verification](references/verification.md). Fix only
-   a cause you have shown: [finding the cause](references/finding-the-cause.md).
+3. **Test the behaviour.** New behaviour gets tests of its criteria, its failure paths and its edges,
+   in any order with the code, each with an expected result taken from the requirement. A bug fix,
+   the fix of a review finding included, gets its test first: when that test is yours to write,
+   write it from the reproduction, see it fail on the unfixed code, then fix and see it pass.
+   Detail: [verification](references/verification.md). Fix only a cause you have shown:
+   [finding the cause](references/finding-the-cause.md).
+
+   Never break working code, in place or in a copy, to watch a test fail. Each break costs a test
+   run and shows only that the test follows the code, not that the code follows the requirement.
+   Judge a test by reading it: name the wrong behaviour it would catch.
+
+   A random or repeated test runs a small fixed number of seeded cases, so the normal test run stays
+   quick, and compares with a calculation written from the requirement, not with the code's own.
+   Run it longer only when the task gives a size, and then once.
 4. **Make the smallest change that meets the requirement.** Change only what the requirement
    needs: no unrelated cleanup, no speculative abstraction, no dead code, and no silent departure
    from the agreed design. Detail: [minimal change](references/minimal-change.md).

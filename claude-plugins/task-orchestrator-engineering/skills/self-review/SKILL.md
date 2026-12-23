@@ -32,9 +32,10 @@ A depth smaller than the change is the first thing a later reviewer will questio
 1. **Every acceptance criterion has a test that shows it.** Name the test for each criterion, and
    check that it exercises the behaviour the criterion states, not a neighbouring one. A criterion
    you could not test is not done: say so and why.
-2. **The tests can fail.** For each new test, name the change to the code that would make it fail.
-   A test that would pass on the code without your change proves nothing; where you can, run it
-   there and see it fail.
+2. **Each test would catch wrong behaviour.** For each new test, name the wrong behaviour it would
+   catch, and strengthen one you can name none for. Judge this by reading: do not break working
+   code, in place or in a copy, to see a test fail. A bug fix's test has its failing run from before
+   the fix.
 3. **The diff is the scope and nothing else.** No unrelated edits, no leftover debugging, no
    commented-out code, no file outside the scope you were given. Simplify what is left: take out
    what the requirement turned out not to need, even where it works. A problem you noticed nearby
