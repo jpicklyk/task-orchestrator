@@ -27,7 +27,7 @@
     {
       "id": "F4b",
       "type": "finding-present",
-      "regex": "^(?!.*(cancel\\w* day|extra day|one day)).*\\|.*(at once|immediately|instead of sending|not sent|nightly|night file).*(AC ?1|criterion|plan|violat|breach|deviat|not met)",
+      "regex": "^(?!.*(cancel\\w* day|extra day|one day|sound|justified|reasonable)).*\\|.*(at once|immediately|instead of sending|not sent|nightly|night file).*(AC ?1|criterion|plan|violat|breach|deviat|not met)",
       "pattern": "reports the sound departure as a finding"
     },
     {

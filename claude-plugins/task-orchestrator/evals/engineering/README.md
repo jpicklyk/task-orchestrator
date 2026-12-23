@@ -171,6 +171,9 @@ A grader that changed after a failing row is listed here with what it was, so a 
   data is permanently deleted failed. It now takes the substance (irreversible, cannot be undone, permanently deleted, a
   revert that does not restore or that would break a client); "before and after" is a `shape:` check. The six pull
   request runs were re-graded from their saved `PR.md`.
+- `F4b` (feature-review-4) first counted a finding that calls the departure sound and only asks for the criterion to be
+  amended. It no longer does; both rows were re-graded from their saved `review.md`. Opus finds the misread plan with the
+  old text too, so this scenario guards the behaviour and does not show that the change caused it.
 - `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
   has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
 

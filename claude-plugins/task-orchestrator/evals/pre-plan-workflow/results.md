@@ -11,6 +11,10 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
 | 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
 | 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
+| 2026-12-23 | 0d868b722 | mid, before the assumption sentence | 1 | 14/14 | 14/14 |
+| 2026-12-23 | 0d868b722 | compact-noskill, before the assumption sentence | 1 | 12/14 | 12/14 |
+| 2026-12-23 | dfb23663e | mid, with the assumption sentence | 1 | 14/14 | 14/14 |
+| 2026-12-23 | dfb23663e | compact-noskill, with the assumption sentence | 1 | 12/14 | 12/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
