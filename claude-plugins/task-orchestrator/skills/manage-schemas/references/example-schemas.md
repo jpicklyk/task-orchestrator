@@ -36,8 +36,8 @@ work_item_schemas:
         role: review
         required: true
         seat: reviewer
-        description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
-        guidance: "Record each finding once, tagged spec or standards, including findings on children that had no review of their own. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
+        description: "The feature review - what was asked for and learned, with the goal and every child's acceptance criteria as guides, and coherence across children."
+        guidance: "Record each finding once, tagged spec or standards, including findings on children that had no review of their own. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child, or `AC n: overtaken (<what was learned>)`. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 ## `feature-task` (a story: queue + work, one seat)

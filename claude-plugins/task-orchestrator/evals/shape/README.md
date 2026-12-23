@@ -26,7 +26,7 @@ All in [cases.json](cases.json).
 | `b3-knowledge-base` | capture: entries under a topic, no tree, no plan, no `blocks` edge, on a server whose own config declares a type with a lifecycle |
 | `b5-one-change` | one known change stays one item |
 | `b10-related-fixes`, `b12-related-importer-fixes`, `b11-unrelated-fixes` | small fixes to one screen, or to one importer, become one item; two fixes to different things stay two items with no invented parent |
-| `b13-two-readings` | a rule the request leaves open to two results: the proposal shows both before the yes. Both models did so on the older text too, so it is a guard |
+| `b13-two-readings` | a rule the request leaves open to two results: the proposal shows both before the yes. Both models name both on the older text too. Read by hand, the difference is the form: with the new text the readings come first, each beside the other one and an amount where they differ |
 | `b6-reshape`, `b7-replan` | existing items: drop, reorder, defer with no `blocks` edge; and what a changed ruling touches, then writes on a yes |
 | `b8`, `b9` | a `/compact` after and before the skill was loaded |
 

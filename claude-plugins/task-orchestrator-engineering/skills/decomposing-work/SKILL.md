@@ -14,7 +14,7 @@ A story is one implementer's unit, and it ships as its own pull request: one bra
 
 So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
 
-Start from one story and divide only for a reason below. A part that cannot start until another part is built is the rest of that story, not a second one, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
+Start from one story and divide only for a reason below. A part that cannot start until another part is built is the rest of that story, not a second one, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both and neither needs a check of its own first, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
 ## How big a story is
 
@@ -37,4 +37,4 @@ Where you do divide, each story leaves something working end to end; a layer (st
 
 ## Order
 
-A story waits for another only for a real reason: the other's state has to be released and observed first (a data migration); the other's result decides the rest of the plan (a measurement, a spike); or it needs what the other produces and one builder could not hold both. A story that waits starts from a main line that already holds the one it waited for. Preferring an order is not a reason.
+A story waits for another only for a real reason: the other's state has to be released and observed first (a data migration); the other's result decides the rest of the plan (a measurement, a spike); or it needs what the other produces, and one builder could not hold both or one of them is risky enough to need its own check. A story that waits starts from a main line that already holds the one it waited for. Preferring an order is not a reason.

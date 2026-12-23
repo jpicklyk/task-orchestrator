@@ -295,8 +295,8 @@ the new text and none in its run on the old.
 | b4-no-schema | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
 | b12-related-importer-fixes | 2026-12-23 | eb4e4d37a | final text | claude-sonnet-5-6 | medium | pass | yes |
 | b12-related-importer-fixes | 2026-12-23 | eb4e4d37a | final text | claude-opus-5-6 | medium | pass | yes |
-| b13-two-readings | 2026-12-23 | dfb23663e | before, rulings 4ee9efa3 | claude-sonnet-5-6 | medium | pass | yes |
-| b13-two-readings | 2026-12-23 | dfb23663e | before, rulings 4ee9efa3 | claude-opus-5-6 | medium | pass | yes |
+| b13-two-readings | 2026-12-23 | 0d868b722 | before, rulings 4ee9efa3 | claude-sonnet-5-6 | medium | pass | yes |
+| b13-two-readings | 2026-12-23 | 0d868b722 | before, rulings 4ee9efa3 | claude-opus-5-6 | medium | pass | yes |
 | b1-software-delivery | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-sonnet-5-6 | medium | pass | yes |
 | b2-light-tracking | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-sonnet-5-6 | medium | pass | yes |
 | b4-no-schema | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-sonnet-5-6 | medium | pass | yes |
