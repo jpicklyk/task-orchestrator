@@ -25,6 +25,11 @@ The `no-line` row is a control for scenario 5, run with `SESSION_MECHANICS_SKILL
 skill was loaded anyway, so its description is enough on its own for this prompt and the skills line is a backstop.
 Scenario 5 shows the line is present after compaction and the skill loads, not that the line caused the load.
 
+Rows at sha 9cd8a03c1 used a scenario defect: the plan stated the release and the production check as a condition on the
+deletion, and most runs made that a fourth child. The reworded plan makes it part of the first piece; the `before, reworded
+plan` rows are the baseline for the `after grouping` rows. Both sets pass, so these scenarios show no harm from the new
+sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did not answer, not a model result.
+
 | scenario | date | sha | plugin | observed model | result | breakdown loaded | children | blocks edges |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1-software-delivery | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
@@ -64,3 +69,33 @@ Scenario 5 shows the line is present after compaction and the skill loads, not t
 | 3-knowledge-base | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | no | 3 | 0 |
 | 4-after-compaction | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | no | 3 | 1 |
 | 5-compaction-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | fail: children-count (4 children, 3 expected); edges-exact (edges: copy>copy, copy>delete; expected: copy>delete) | yes | 4 | 2 |
+| 1-software-delivery | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | fail: children-count (4 children, 3 expected); child-type (types: story, story, default, story); edges-exact (edges: copy>copy, copy>delete; expected: copy>delete) | yes | 4 | 2 |
+| 2-light-tracking | 2026-12-23 | 9cd8a03c1 | before | opus | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - | - | - |
+| 2-light-tracking | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | fail: children-count (4 children, 3 expected); child-type (types: story, story, default, story); edges-exact (edges: copy>copy, copy>delete; expected: copy>delete) | no | 4 | 2 |
+| 4-after-compaction | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | fail: children-count (4 children, 3 expected); child-type (types: story, story, default, story); edges-exact (edges: copy>copy, copy>delete; expected: copy>delete) | yes | 4 | 2 |
+| 5-compaction-before-load | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | 5155f5372 | before, reworded plan | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | 5155f5372 | before, reworded plan | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | 5155f5372 | before, reworded plan | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | 5155f5372 | before, reworded plan | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-23 | 5155f5372 | before, reworded plan | claude-sonnet-5-6 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-23 | 5155f5372 | before, reworded plan | claude-opus-5-6 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-23 | 5155f5372 | before, reworded plan | claude-sonnet-5-6 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-23 | 5155f5372 | before, reworded plan | claude-opus-5-6 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | 5155f5372 | before, reworded plan | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | 5155f5372 | before, reworded plan | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | yes | 3 | 0 |
+| 4-after-compaction | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | pass | yes | 3 | 1 |

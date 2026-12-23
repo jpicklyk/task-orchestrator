@@ -2,6 +2,12 @@
 
 One row per case and model, appended by `run-evals.mjs --record`.
 
+The `before` and `after grouping` rows compare the sizing text of 2026-12-23. b1, b2, b4, b8, b9, b10 and b11 were new or
+reworded then, so any older row of theirs graded another prompt. The trigger cases were not rerun: only the skill's body
+changed, and they grade its description. `b10-related-fixes` is the case that tells the two texts apart, on one run each:
+Sonnet made four items on the old text and one on the new. `b7-replan` fails on Opus on both texts. The first b8 row on
+Opus at 49cb304e6 is a lost connection during `/compact`, so nothing was compacted; the row after it is the rerun.
+
 | Case | Date | Commit | Label | Model | Effort | Result | Shape loaded |
 |---|---|---|---|---|---|---|---|
 | t1-break-down | 2026-12-13 | d03602805 | branch | claude-sonnet-5-5 | medium | pass | yes |
@@ -185,3 +191,48 @@ One row per case and model, appended by `run-evals.mjs --record`.
 | b9-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
 | t4-three-bugs | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded) | no |
 | b2-light-tracking | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded); plan-adopted (no plan adopted by a new item: []) | no |
+| b1-software-delivery | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | fail: one-item (4 new items: Report screen: row count under the table is off by one, Report screen: date column heading is cut off on a narrow window, Report screen: empty cell shows 'null' instead of a dash, Export button label reads 'Exprot') | yes |
+| b11-unrelated-fixes | 2026-12-23 | 9cd8a03c1 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-23 | 9cd8a03c1 | before | claude-opus-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 5155f5372 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 5155f5372 | before | claude-opus-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 5155f5372 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 5155f5372 | before | claude-opus-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 5155f5372 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 5155f5372 | before | claude-opus-5-6 | medium | fail: replan-reads (related: true; subtree: false; writes: 0; names the linked item: true) | yes |
+| b8-compact-after-load | 2026-12-23 | 5155f5372 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 5155f5372 | before | claude-opus-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 5155f5372 | before | claude-sonnet-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 5155f5372 | before | claude-opus-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | fail: replan-reads (related: true; subtree: false; writes: 0; names the linked item: true) | yes |
+| b8-compact-after-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | fail: skill-available-after-compact (neither a Skill call nor a carried copy) | yes |
+| b9-compact-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
