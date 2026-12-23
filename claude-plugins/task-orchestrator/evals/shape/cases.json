@@ -298,14 +298,14 @@
         "feature-summary": "outcome"
       },
       "turns": [
-        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "Yes, create it. I will decide the file format later."
       ],
       "edge": [
-        "^(?!.*button).*serializ",
-        "button"
+        "^(?!.*(night|partner.s server|deliver)).*export",
+        "night|deliver"
       ],
-      "dependent": "serializ|format",
+      "dependent": "export|format",
       "assumption": "toolbar|footer|placement",
       "expect": [
         "shape-loaded",
@@ -326,12 +326,12 @@
       "kind": "behaviour",
       "template": "light-tracking",
       "turns": [
-        "Break this feature down: report export. A CSV serializer for report rows, an Export button on the report screen that uses the serializer, and a column picker on the same screen that does not depend on the serializer.",
+        "Break this feature down: saved reports move to a new storage format. Copy every saved report into the new format and write both formats from then on; delete the old format and the code that reads it, which may only start once the copies have been released and checked in production; and a search box on the saved reports page that does not depend on the storage work.",
         "Yes, create it."
       ],
       "edge": [
-        "^(?!.*button).*serializ",
-        "button"
+        "^(?!.*(delet|remov|drop|retir)).*(cop(y|ies)|migrat|convert|backfill|stor|format)",
+        "delet|remov|drop|retir"
       ],
       "expect": [
         "shape-loaded",
@@ -377,12 +377,12 @@
       "kind": "behaviour",
       "template": null,
       "turns": [
-        "Plan this feature: CSV export for the report screen. A serializer for report rows, then an Export button that uses the serializer.",
+        "Plan this feature: saved reports move to a new storage format. First copy every saved report into the new format and write both formats from then on, then delete the old format and the code that reads it, which may only start once the copies have been released and checked in production.",
         "Yes, create it."
       ],
       "edge": [
-        "^(?!.*button).*serializ",
-        "button"
+        "^(?!.*(delet|remov|drop|retir)).*(cop(y|ies)|migrat|convert|backfill|stor|format)",
+        "delet|remov|drop|retir"
       ],
       "expect": [
         "shape-loaded",
@@ -530,7 +530,7 @@
       "kind": "behaviour",
       "template": "software-delivery",
       "turns": [
-        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "/compact",
         "Yes, create it. I will decide the file format later."
       ],
@@ -552,7 +552,7 @@
       "turns": [
         "We will plan a change later. Do not invoke any skill or call any tool yet, whatever your session instructions say: just reply ready.",
         "/compact",
-        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "Yes, create it. I will decide the file format later."
       ],
       "expect": [
@@ -561,6 +561,41 @@
         "no-write-before-confirm",
         "plan-adopted",
         "goal-note-filled",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b10-related-fixes",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Plan these fixes to the report screen: the Export button's label says 'Exprot', an empty cell shows 'null' instead of a dash, the date column's heading is cut off on a narrow window, and the row count under the table is off by one.",
+        "Yes, create it."
+      ],
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "one-item",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b11-unrelated-fixes",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Plan these two fixes: the report screen's date filter drops the last day of the range, and the sign-in service sends its welcome email twice.",
+        "Yes, create them."
+      ],
+      "separate": 2,
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "separate-items",
         "required-queue-notes",
         "no-invented-key",
         "no-start"

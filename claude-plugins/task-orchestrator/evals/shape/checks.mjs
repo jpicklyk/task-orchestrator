@@ -111,6 +111,12 @@ export const CHECKS = {
     const items = newItems(obs);
     return result(items.length === 1, `${items.length} new items: ${items.map((i) => i.title).join(', ')}`);
   },
+  'separate-items': (obs) => {
+    const items = newItems(obs);
+    const ids = new Set(items.map((i) => short(i.id)));
+    const nested = items.filter((i) => ids.has(short(i.parentId)));
+    return result(items.length === obs.case.separate && nested.length === 0, `${items.length} new items, ${nested.length} under another new item`);
+  },
   'question-blocks': (obs) => {
     const asked = obs.decisions.filter((d) => d.class === 'question' && d.status !== 'withdrawn');
     // one choice may be raised on several items, so the choices are counted by their text

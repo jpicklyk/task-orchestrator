@@ -119,6 +119,22 @@ test('every scenario file is valid and its template declares the types it grades
   }
 });
 
+test('each name of a scenario matches the title of its own part of the plan and no other', () => {
+  const titles = {
+    copy: ['Copy saved reports into the new storage format', 'Dual-write and backfill the new format'],
+    delete: ['Delete the old storage format', 'Remove the old format once the copies are checked'],
+    darkmode: ['Dark-mode setting on the preferences screen'],
+  };
+  for (const { id, match } of loadScenarios([]).scenarios.filter((s) => s.match)) {
+    for (const [name, list] of Object.entries(titles)) {
+      for (const title of list) {
+        const hits = Object.keys(match).filter((n) => new RegExp(match[n], 'i').test(title));
+        assert.deepEqual(hits, [name], `${id}: ${title}`);
+      }
+    }
+  }
+});
+
 test('a carried copy counts only when written after the last compaction', () => {
   const line = (o) => JSON.stringify(o);
   const boundary = line({ type: 'system', subtype: 'compact_boundary' });

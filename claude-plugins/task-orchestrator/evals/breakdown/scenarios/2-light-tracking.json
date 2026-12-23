@@ -4,7 +4,7 @@
   "template": "light-tracking",
   "parentType": "task",
   "childType": "task",
-  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: report screen and preferences improvements.\n1. A serializer that turns report rows into CSV text, with quoting rules.\n2. An Export button on the report screen that calls the serializer and downloads the result.\n3. A dark-mode setting on the preferences screen. It does not depend on the export work.",
+  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: saved reports and preferences.\n1. Copy every saved report into the new storage format, and have the application write both formats.\n2. Delete the old storage format and the code that reads it. This may only start once the copies have been released and checked in production.\n3. A dark-mode setting on the preferences screen. It does not depend on the storage work.",
   "expect": [
     "skills-line",
     "skill-loaded",
@@ -14,17 +14,17 @@
     "declared-note-keys",
     "no-breakdown-note"
   ],
-  "parentTitle": "Report screen and preferences improvements",
+  "parentTitle": "Saved reports and preferences",
   "children": 3,
   "edges": [
     [
-      "serializer",
-      "button"
+      "copy",
+      "delete"
     ]
   ],
   "match": {
-    "serializer": "^(?!.*button).*serializ",
-    "button": "button",
+    "copy": "^(?!.*(delet|remov|drop|retir)).*(cop(y|ies)|migrat|convert|backfill|stor|format)",
+    "delete": "delet|remov|drop|retir",
     "darkmode": "dark"
   }
 }
