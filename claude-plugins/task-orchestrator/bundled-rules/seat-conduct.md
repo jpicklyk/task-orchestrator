@@ -11,8 +11,7 @@ How a dispatched seat keeps its report short and its working environment clean w
    failing, before the fix.
 5. **Test against an answer the code did not give.** Work out expected results from the request, never
    from the code. When you build or change a calculation, also write a second, simple version of it in
-   the tests, straight from the request, and compare the two over many small random cases that reach
-   every option, zeros, gaps and late changes.
+   the tests, straight from the request, and compare the two over many small random cases.
 6. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
    also while you develop.
