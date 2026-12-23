@@ -26,8 +26,7 @@ For each story, read its acceptance criteria and its builder's record.
   unless its stated reason holds.
 - **Read the tests, not the map.** Read the bodies of at least two mapped tests per story; a
   mapping alone proves nothing.
-- **Judge the self-review.** Read the builder's self-review against the diff: a depth that does
-  not fit the size of the change, or a claim the diff contradicts, is a finding.
+- **Check the record.** A claim in the builder's record that the diff contradicts is a finding.
 - **A story with its own review.** Read its verdict and how its findings were settled, and do not
   review it again; check only how it fits with the rest.
 
