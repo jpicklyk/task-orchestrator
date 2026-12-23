@@ -12,6 +12,7 @@
 // that could not match fails there.
 // Forbidden-construct declaration: none.
 
+import './hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'

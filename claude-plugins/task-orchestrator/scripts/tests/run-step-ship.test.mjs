@@ -1,5 +1,5 @@
 // Item adb6cc21: the pure parts of the Ship stage (lib/run-step-ship.mjs). Written by the implementer; the
-// scenario ids are the item's task-scope test strategy. The stage itself is driven in run-step.test.mjs.
+// scenario ids are the item's task-scope test strategy. The stage itself is driven in run-step-*.test.mjs.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

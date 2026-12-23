@@ -1,5 +1,6 @@
 // post-merge-cleanup.test.mjs - the cleanup script a post-merge run step runs. It deletes things, so every case
 // works on temp repositories with a local bare remote and an empty git config; nothing here reaches outside tmpdir.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

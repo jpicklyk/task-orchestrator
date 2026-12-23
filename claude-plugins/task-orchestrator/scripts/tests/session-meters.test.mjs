@@ -9,6 +9,7 @@
 // frozen test-plan. S13's provenance byte-identity half is held by layer-meters.test.mjs S1 (golden
 // captured at the base commit), unchanged by this item.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

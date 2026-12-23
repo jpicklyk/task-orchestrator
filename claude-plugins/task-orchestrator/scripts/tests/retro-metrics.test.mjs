@@ -8,6 +8,7 @@
 // in the comment above its fixture; none is read back from the code under test. This file never opens
 // retro-metrics.mjs or run-planner.mjs: only their declared surface is imported or spawned.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'

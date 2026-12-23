@@ -4,6 +4,7 @@
 // or a promise this test awaits directly, in-process — no subprocess spawning needed, since
 // nothing reads stdin or touches disk state.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

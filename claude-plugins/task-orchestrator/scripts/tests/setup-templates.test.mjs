@@ -1,5 +1,6 @@
 // The setup templates `init` applies: engineering skills only in the engineering variant, and each file's record.
 // Schema validity is checked by the server's SetupTemplatesTest.
+import '../../hooks/tests/hermetic-home.mjs'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

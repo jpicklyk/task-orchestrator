@@ -7,6 +7,7 @@
 // and observed effort, the summed meters of a seat whose transcript label carries a display tag, and an
 // effort the transcript reports differently from the dispatch.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

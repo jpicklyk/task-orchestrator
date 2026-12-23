@@ -6,6 +6,7 @@
 // run-planner.mjs's, or workflows/implement-wave.js's own source text — only their exported
 // surface, plus workflow-harness.mjs and the run-planner CLI as a subprocess.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync, execFileSync } from 'node:child_process'

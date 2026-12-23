@@ -4,6 +4,7 @@
 //
 // Scenario ids (S1-S10) match the item's `specification` note's Verify section.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

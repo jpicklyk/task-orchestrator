@@ -4,6 +4,7 @@
 // records method, url, raw headers and body of every request. The four moved exports
 // (apiBaseUrl/authHeader/isLoopbackApiUrl/fetchWithTimeout) keep their coverage in api-client.test.mjs.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

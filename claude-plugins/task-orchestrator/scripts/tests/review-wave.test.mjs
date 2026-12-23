@@ -17,6 +17,7 @@
 // (workflow-harness.mjs). B1's loadCore/fakeAgent/planFixture/itemFixture/stages are
 // implement-wave-specific and are never imported here. Args-v1 fixtures are hand-built literals.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join, resolve } from 'node:path'

@@ -5,6 +5,7 @@
 // wins; a replay answers marked:false). The hook is spawned as a node child process against the fake REST
 // server of retro-fake-runs.mjs; no stdin is sent.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOT, rid, retroConfig, withFixture, runFixture } from './retro-fake-runs.mjs';

@@ -4,6 +4,7 @@
 // E1-E10 (exact error text), snapshot.md appliesTo matching, never "what the code returns".
 // Imports only exported surface (run-planner-lib.mjs) plus the run-planner CLI as a subprocess.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

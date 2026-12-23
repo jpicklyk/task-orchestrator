@@ -3,6 +3,7 @@
 // frontier, runs_write mark: first write wins, marked false on replay). The hooks are spawned as
 // node child processes with an isolated TEMP, home and config dir (see retro-fake-runs.mjs).
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

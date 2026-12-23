@@ -7,6 +7,7 @@
 // git config; the CLI is driven through spawnSync(process.execPath).
 // Source is ASCII only (non-ASCII file names are written as escapes).
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

@@ -12,6 +12,7 @@
 // the prompt-surface assertions red, because the seeded files exist at exactly the paths the prompts name;
 // the positive controls below prove the prompts do name those paths, so the check cannot pass vacuously.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'

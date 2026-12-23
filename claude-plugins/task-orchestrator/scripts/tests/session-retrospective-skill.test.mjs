@@ -4,6 +4,7 @@
 // shared reference's contents list. Nothing here is derived from the text of SKILL.md as it stands; each
 // needle is a statement the task-scope requires or forbids. Node 22, node:test, no dependencies.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'

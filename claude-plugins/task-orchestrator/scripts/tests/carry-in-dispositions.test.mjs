@@ -6,6 +6,7 @@
 // cited inline as Dn / An. Node 22, node:test + node:assert/strict, no deps.
 //
 // S1-S13 match the item's test-plan. Agent-text tests (main S12/S12c) are not ported (A6).
+import '../../hooks/tests/hermetic-home.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

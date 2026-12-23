@@ -3,6 +3,7 @@
 // (skipping the user-level path) -> main checkout via .git file gitdir/commondir -> user-level
 // config). Every test pins TASK_ORCHESTRATOR_HOME to an empty temp dir through the env argument.
 
+import './hermetic-home.mjs';
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync, utimesSync } from 'node:fs';

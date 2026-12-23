@@ -7,6 +7,7 @@
  * [M] references/snapshot.md ("not projected"; shared iff one non-null parentId).
  * All scenarios are EXISTING-SURFACE. Fixture helpers are copied from run-planner.test.mjs.
  */
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

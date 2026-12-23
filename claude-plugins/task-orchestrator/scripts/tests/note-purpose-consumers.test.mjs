@@ -3,6 +3,7 @@
 // schemas below (a marked note carries a key no legacy table holds, so a consumer that still reads a legacy key
 // fails). Harnesses are trimmed copies of the ones in snapshot-subcommand, run-step-planning and run-step tests.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

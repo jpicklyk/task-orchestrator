@@ -7,6 +7,7 @@
 // A "span" is an inline code span outside fenced blocks. Text is read as UTF-8 with CRLF
 // normalised to LF, so a CRLF checkout cannot change a result.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

@@ -2,6 +2,7 @@
 // bundled rules and carries a hash manifest whose last entry is the current hash. Oracle: task-scope
 // TS2 and TS5.
 
+import './hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

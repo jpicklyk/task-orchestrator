@@ -1,5 +1,6 @@
 // Where a plan's declared steps come from (a5ecf650): the served runSteps only (run-profile postRun was removed in
 // 5.0 and is ignored with a warning), and the shape a served list must have. The good and bad values are the server's own case list.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

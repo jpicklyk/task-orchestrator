@@ -3,6 +3,7 @@
 // readHookInput() is the parse of fd 0, null on a read error. readHookInput reads fd 0, so it is driven
 // through a throwaway subprocess whose stdin the test controls.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

@@ -5,6 +5,7 @@
 // review lane and the review prompt after the reviewer protocol key) and the run-planner and run-exec declarations supplied to the seat.
 // BLIND test author: no implementation source was opened. Node 22, node:test, no dependencies.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

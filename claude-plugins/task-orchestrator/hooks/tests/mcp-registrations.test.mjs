@@ -5,6 +5,7 @@
 // cwd and env pointing at fresh temp dirs (CLAUDE_CONFIG_DIR, TASK_ORCHESTRATOR_HOME), so neither the real
 // ~/.claude.json nor any .mcp.json above the repo is read.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';

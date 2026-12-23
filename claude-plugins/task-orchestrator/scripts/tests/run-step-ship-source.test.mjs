@@ -1,5 +1,6 @@
 // Item b8a9b6e0: Ship without a run folder (`step --ship`, lib/run-step-ship-source.mjs). Written by the item's
 // implementer; the S ids are the item's task-scope test list. Every repository is a temp one with an empty git config.
+import '../../hooks/tests/hermetic-home.mjs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

@@ -14,6 +14,7 @@
 // the way the executor protocol says: saves every answer at its saveAs, applies tokenOut (writes the value to
 // its file, deletes the field), and answers with one {id, ok} per action in batch order.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

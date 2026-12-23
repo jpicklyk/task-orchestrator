@@ -3,6 +3,7 @@
 // 'agent-<id>.meta.json' ({description, model, ...}) beside each 'agent-<id>.jsonl' transcript whose
 // assistant lines carry `message.model`, `effort` and `perTurnEffort`.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

@@ -4,6 +4,7 @@
 // recomputed from the checked-in fixture input, never read from the implementation. The suite
 // imports only the declared exports `renderAuditReport` and `escapeHtml` and spawns the declared CLI.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'

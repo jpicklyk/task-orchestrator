@@ -1,6 +1,7 @@
 // Import direction of scripts/lib: the helpers lib modules need live in lib, and only the step command files
 // (lib/run-step*.mjs) reach up into the executor and planner cores. Item 6fbf4fbc.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';

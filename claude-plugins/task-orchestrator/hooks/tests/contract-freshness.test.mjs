@@ -5,6 +5,7 @@
 //   API = current/docs/api-reference.md  (entry headings, field tables, Errors lines, error catalog)
 // Never "what the generator prints today". Node 22, node:test, no dependencies.
 
+import './hermetic-home.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

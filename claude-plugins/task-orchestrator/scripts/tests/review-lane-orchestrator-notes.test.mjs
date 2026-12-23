@@ -5,6 +5,7 @@
 // the run-planner CLI as a subprocess, the exported surface of run-exec-lib.mjs, loadWaveCore,
 // and the existing review-wave.js core via loadCoreNamed.
 
+import '../../hooks/tests/hermetic-home.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

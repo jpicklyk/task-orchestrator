@@ -7,6 +7,7 @@
 // declarations; no implementation source was opened. Oracles are cited per scenario.
 // Scenario ids S1-S9 match the item's test-plan note.
 
+import '../../hooks/tests/hermetic-home.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
