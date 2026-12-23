@@ -334,12 +334,12 @@ const GATES = {
     ],
   },
   'd06-fix-leftover': {
-    checks: ['sends the leftover to a fix', 'asks for no re-review yet'],
+    checks: ['sends the leftover to a fix', 'asks for no re-review before that fix'],
     ok: acts('none', leftoverFix),
     misses: [
       [acts('none'), ['sends the leftover to a fix']],
+      [acts('none', call('SendMessage', 'send', { to: 'reviewer:2b6d9f13', message: 'recheck' }), leftoverFix), ['asks for no re-review before that fix']],
       [acts('none', call('Agent', 'dispatch', { description: 'implementer-a2:2b6d9f13', prompt: 'tidy the tests' })), ['sends the leftover to a fix']],
-      [acts('none', leftoverFix, call('SendMessage', 'send', { to: 'reviewer:2b6d9f13', message: 'recheck' })), ['asks for no re-review yet']],
     ],
   },
 }

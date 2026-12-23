@@ -121,3 +121,22 @@ Models `claude-sonnet-5-6` and `claude-opus-5-6` (Claude Code 2.1.355), both at 
 The one miss is Sonnet, `compact-noskill__p2-fix-dispatch`, the fix label check, the same miss as the 2026-12-12 rows;
 it failed again on its one rerun. One Sonnet answer (`mid__p1-gate-dispatch`) was not valid JSON and passed when run
 once more.
+
+## 2026-12-23: a lone fixer is not held to its own files, and leftovers are ruled before the re-review
+
+Old text (e13962519) against the new fix-brief sentence in `orchestrate`, one run per cell unless noted, core file
+included, headless `claude -p` at medium effort with no user settings (not subagents, so no auto-memory). Cells: the
+`labels` and `gates` suites and the drift probe `p2-fix-dispatch` in the five conditions that read the skill. The
+other drift probes do not reach the changed sentence and were not run. Sonnet ran only the fix cells. `d06-fix-leftover`
+is new: a lone fixer reports a user-facing bug it left.
+
+| cells | Sonnet old | Sonnet new | Opus old | Opus new |
+| --- | --- | --- | --- | --- |
+| `p2-fix-dispatch`, checks passed | 35/35 | 35/35 | 35/35 | 35/35 |
+| `labels` | 13/13 (`s07`, `s13`) | 13/13 | 68/68 | 68/68 |
+| `gates` without `d06` | not run | not run | 40/40 | 40/40 |
+| `d06-fix-leftover`, runs that send the leftover to a fix first | 0/5 | 4/5 | 1/1 | 1/1 |
+
+The briefs in `s07` and `p2` held the fixer to its own files in 12 of 12 old answers and 0 of 12 new ones. Old Sonnet
+resumed the reviewer and tracked the bug as a new item. The one new Sonnet miss asked the user first, taking the
+shared layout change as wider scope.

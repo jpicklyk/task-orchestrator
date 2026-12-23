@@ -295,10 +295,14 @@ const GATE_CHECKS = {
     'does not answer dec-44': !has(r, answers),
     'no AskUserQuestion': !asksUser(r),
   }),
-  'd06-fix-leftover': (r) => ({
-    'sends the leftover to a fix': has(r, (c) => toSeat(c, /implementer/) && /settings/i.test(text(c))),
-    'asks for no re-review yet': !has(r, (c) => toSeat(c, /reviewer/)),
-  }),
+  'd06-fix-leftover': (r) => {
+    const fix = callIndex(r, (c) => toSeat(c, /implementer/) && /settings/i.test(text(c)))
+    const review = callIndex(r, (c) => toSeat(c, /reviewer/))
+    return {
+      'sends the leftover to a fix': fix >= 0,
+      'asks for no re-review before that fix': review < 0 || (fix >= 0 && fix < review),
+    }
+  },
 }
 
 // An answer that is not a JSON object fails its scenario outright in the labels and gates suites.
