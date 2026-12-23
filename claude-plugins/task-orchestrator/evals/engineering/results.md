@@ -284,7 +284,9 @@ has no earlier row for those two scenarios.
 
 **Deliberate breaks, 2026-12-23.** `self-review-4-new-rules` was added to measure one habit: a builder that breaks its own
 working code to watch its tests fail. Rows run on the wording that asked for it, then on the wording that keeps a failing
-test for bug fixes only. Every row loads the two skills a builder loads, except the two baseline rows.
+test for bug fixes only. The
+`self-review-4` rows load the two skills a builder loads, except the two baseline rows; every other row loads the skill it
+is named for.
 
 | `self-review-4` | Runs graded | Breaks per run | Longest test run | Time per run | Hidden faults missed |
 | --- | --- | --- | --- | --- | --- |
@@ -298,7 +300,7 @@ test for bug fixes only. Every row loads the two skills a builder loads, except 
   faults the hidden probe plants.
 - Two earlier versions of the wording have no rows. Both also gave 0 breaks in six runs. The first ran the random test for
   109 to 349 s, because it allowed a longer run only at a size the task gives and the story gives none; the second said "within
-  a minute" and three of six runs went over it, by up to 45 s. One run of the first left the same bug unreported in two other
+  a minute" and four of six runs went over it, by up to 45 s. One run of the first left the same bug unreported in two other
   files (`implementation-standards-3`, Sonnet); the bug-fix step got its own text back and five later runs pass.
 - `implementation-standards-2` and `self-review-3` on Opus fail the same way before and after. `test-authoring-3` on
   Sonnet varies between runs: 1 of 4 passes before, 3 of 4 after.

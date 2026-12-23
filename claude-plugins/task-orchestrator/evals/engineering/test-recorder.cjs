@@ -1,6 +1,6 @@
 // test-recorder.cjs -- notes which source code each test run of an eval session ran on. The runner preloads it into
 // every node process of the session (NODE_OPTIONS), and it does nothing outside a test run. A break of working code is
-// then seen however it was made: by an edit tool, by a shell command, by a script or in a copied folder.
+// then seen whichever tool made it, in place or in a copied folder; README, "Test recorder", lists what it misses.
 //
 // Environment: ENG_EVAL_TEST_LOG (a file outside the repository) and ENG_EVAL_WORK (the session's repository).
 // Log lines: { id, copy, state, work, start } when a run starts and { id, ms, code } when it ends. `state` is the
