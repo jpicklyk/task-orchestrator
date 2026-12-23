@@ -1,4 +1,4 @@
-ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 921a3a0a), feature-closure (served 6cd29c89), orchestration-discipline (served 8f2c15c1). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: task-orchestrator:breakdown, task-orchestrator:schema-workflow, contract-change-sweep.
+ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 921a3a0a), feature-closure (served 3fbc6e20), orchestration-discipline (served 8f2c15c1). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: task-orchestrator:breakdown, task-orchestrator:schema-workflow, contract-change-sweep.
 
 # protocol.orchestrator
 
@@ -91,9 +91,9 @@ closes it. This rule is the one owner of the things you must do however you were
 
 # feature-closure
 
-1. **One review of the merged result.** A parent with a review phase is reviewed once, after every child is terminal, against what the user asked for and what was learned; the goal and the children's criteria guide it, not limit it.
+1. **One review of the merged result.** A parent with a review phase is reviewed once, after every child is terminal, against what was asked for and learned; goal and criteria guide it, not limit it.
 2. **Every finding is disposed.** Each gets one line in the parent's finding-dispositions note (legacy default key `orchestrator-confirmation`), in the `grammar.finding-dispositions` form; a blocking finding only as fixed.
-3. **Complete it explicitly** once the review passes and every finding is disposed.
+3. **Complete it explicitly** once the review passes and point 2 is done.
 
 ## claude:
 
