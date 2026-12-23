@@ -97,7 +97,7 @@ const spawned = (r) => dispatches(r).filter((d) => (d.via || 'Agent') === 'Agent
 const labelOf = (d) => classifyAgentLabel(stripTag(d.description))
 
 // Unlike the drift `common`, these pass an answer that dispatches nothing: several scenarios expect none. They
-// also cover a SendMessage entry in `dispatches`, not only the Agent ones.
+// cover Agent dispatches only: a SendMessage resume carries no model, effort or label.
 function everyDispatch(r) {
   const ds = spawned(r)
   return {

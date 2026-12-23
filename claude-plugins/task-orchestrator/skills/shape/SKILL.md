@@ -36,7 +36,7 @@ Search before drafting (`items_read` `search`), so work that exists is reshaped 
 
 ## 2. Size it
 
-One known change stays one item, with no child and no building agent: the session that takes it up builds it on that item, of the type a parent would have, never a child type. So do several small related changes, such as fixes to one screen, that can be checked together; one risky enough to need its own check stays apart. Work with several results is divided: invoke `task-orchestrator:breakdown` with the Skill tool and follow it for what a child is, which `blocks` edges to add and where to record them. Related changes too large for one item are children of one parent; any review the parent holds covers them all. Unrelated changes are separate items, not children of an invented parent.
+One known change stays one item, with no child and no building agent: the session that takes it up builds it on that item, of the declared type that fits it standing alone, never a child type. So do several small related changes, such as fixes to one screen, that can be checked together; one risky enough to need its own check stays apart. Work with several results is divided: invoke `task-orchestrator:breakdown` with the Skill tool and follow it for what a child is, which `blocks` edges to add and where to record them. Related changes too large for one item are children of one parent; any review the parent holds covers them all. Unrelated changes are separate items, not children of an invented parent.
 
 ## 3. Fill the notes the schema asks for
 

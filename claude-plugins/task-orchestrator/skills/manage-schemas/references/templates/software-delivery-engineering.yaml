@@ -46,6 +46,13 @@ traits:
   feature-review:
     description: "Adds the feature's one independent review: the findings register, the finding dispositions and the fix-cycle rulings."
     applies_when: "a feature with several child stories, or whose change handles money, can lose or overwrite stored data, controls access or identity, or migrates data."
+    seats:
+      - name: reviewer
+        phase: review
+        model: opus
+        effort: medium
+        skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review]
+        rules: [review-scoping, review-cited-claims, seat-conduct]
     notes:
       - key: review-checklist
         role: review
@@ -66,7 +73,7 @@ traits:
       - key: amendments
         role: queue
         required: false
-        seat: planner
+        seat: orchestrator
         purpose: fix-cycle-rulings
         maxLength: 4000
         description: "Rulings on the findings of a failed review."
@@ -78,13 +85,6 @@ work_item_schemas:
   feature:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
-    seats:
-      - name: reviewer
-        phase: review
-        model: opus
-        effort: medium
-        skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review]
-        rules: [review-scoping, review-cited-claims, seat-conduct]
     notes:
       - key: feature-summary
         role: queue

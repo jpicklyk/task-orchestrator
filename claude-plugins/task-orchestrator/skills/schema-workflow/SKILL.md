@@ -128,7 +128,7 @@ Repeat the list with `status: "paused"`; one status per call.
 
 ### Pre-dispatch recipe: a seat at a parent
 
-Before dispatching a seat (a feature reviewer, a closing step) at a parent, read the parent and branch on its role:
+Before dispatching a seat (a feature reviewer, a closing step) at a parent, read the parent and branch on its role. Dispatch a seat only when the parent holds a note it owns (`schema[]`):
 
 ```to-call
 {"tool": "items_read", "select": "context", "args": {"itemId": "98d452e9"}}

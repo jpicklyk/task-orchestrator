@@ -116,7 +116,7 @@ work_item_schemas:
         role: queue
         required: true
         description: "Lean feature-level summary - the goal and a non-goals pointer."
-        guidance: "Keep this lean - target under 1k chars. Cover: (1) the user's request in their own words, or a pointer to where it is kept, since the review judges the result against it, (2) the goal in 2-3 sentences, (3) a pointer to where non-goals and alternatives are recorded. Each child's acceptance criteria are in its own acceptance-criteria note, not here."
+        guidance: "Keep this lean - target under 1k chars. Cover: (1) the user's request in their own words, or a pointer to where it is kept, since the review judges the result against it, (2) the goal in 2-3 sentences, (3) a pointer to where non-goals and alternatives are recorded. Each child's acceptance criteria are in its own acceptance-criteria note, not here. With no children, they are here."
       - key: implementation-notes
         role: work
         required: true

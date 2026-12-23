@@ -17,7 +17,7 @@ import { isKnowledgeSession } from "./lib/session-profile.mjs";
 const AFTER_MATERIALIZING = {
   materialize: "it materializes the plan as MCP items, then reports them and ends the turn. Start no implementation and dispatch no agent.",
   inline: "it materializes the plan as MCP items, then this session builds them itself, in dependency order through their gates and notes. Dispatch no implementer agent and start no run.",
-  dispatch: "it materializes the plan as MCP items and dispatches them, so the work is tracked and gated from the start.",
+  dispatch: "it materializes the plan as MCP items and dispatches them (a one-result plan is built by this session), so the work is tracked and gated from the start.",
 };
 
 // null when the hook stays silent, else the plan_approval value of the located config.

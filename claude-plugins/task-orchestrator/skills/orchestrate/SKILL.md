@@ -46,7 +46,7 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 
 A force-down to Direct whose natural type declares seats or required queue notes takes the lightest declared type instead: no seats and no required queue note, `default` where declared; with none that light, the lightest one, its notes filled inline.
 
-Review applies only when the item holds review notes a reviewer seat owns; an acceptance note alone needs no reviewer. Detect it from `missingBySeat` in `items_read` `context` and skip review dispatch. A builder's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, where the parent holds review notes (the trait that brings them says when).
+Review applies only when the item holds review notes a reviewer seat owns; an acceptance note alone needs no reviewer. Detect it from the `schema[]` entries of `items_read` `context` with `role: review` and `seat: reviewer`; with none, skip review dispatch. A builder's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, where the parent holds review notes (the trait that brings them says when).
 
 **One result, one builder.** When the work at hand is one result (one item with no children), it gets no child and no building agent: this session builds it on the item, whatever its tier or file count. An independent seat (a reviewer, a test author) is still a separate agent.
 

@@ -23,7 +23,7 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 ## The Schema Drives Everything
 
 - **No Direct/Delegated/Parallel tiers and no model table.** Do not size work into tiers or vary process by file count; advance each item through exactly the phases its schema defines.
-- **Reviews come from the schema.** If an item holds review notes for a reviewer, get that review - `items_read` `context` shows them by seat.
+- **Reviews come from the schema.** If an item holds review notes for a reviewer, get that review - `items_read` `context` lists them in `schema[]`.
 - **A schema that seems wrong for the work is a schema-design issue** - surface it (`/task-orchestrator:tune`) rather than working around it. Build one-result work yourself; the schema governs what must be recorded and gated.
 
 ## Workflow Principles
