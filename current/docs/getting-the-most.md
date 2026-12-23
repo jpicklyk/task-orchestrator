@@ -6,11 +6,13 @@ start with the [Quick Start](quick-start.md); how the workflow runs is in the
 
 ## Decide whether the job needs it
 
-For a small, clear job that you can finish in one sitting, plain Claude Code is usually the better choice. TO adds
-planning, handovers and records, which a small job rarely pays back.
+For a job with a clear brief that you can finish in one sitting, plain Claude Code is usually the better choice, even
+when the job is a whole small application. TO adds planning, records and review, so it takes much longer, and in our
+own trials the result did not pass more tests for it.
 
-TO is for larger work, work that continues across sessions or changes later, and work where you need to trace why
-something was decided. That is what it is built for, not a gain we have measured against plain Claude Code.
+Size alone is not the reason to use TO. Use it for work that continues across sessions or changes later, work split
+between agents, work where you need to trace why something was decided, and work that must have a recorded review.
+That is what it is built for, not a gain we have measured against plain Claude Code.
 
 ## Write the brief well
 
