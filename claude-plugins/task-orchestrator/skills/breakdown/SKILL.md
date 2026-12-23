@@ -14,7 +14,7 @@ It applies to types with a lifecycle. A lifecycle-free item never transitions, s
 
 Read the declared types and their note guidance before you divide anything. A child item is whatever the parent's schema says one delivery is. Where a note's guidance, or a skill a schema note binds, says how to divide the work, follow it on top of this one.
 
-Size each child so it can be finished and judged on its own: whether it is done can be told without waiting for a sibling. A part that cannot be finished or judged alone belongs to its neighbour, and small related results that can be judged together are one child. So are results that can only be produced one after another by building on each other, while one worker can hold them all: dividing them saves no time, and each new worker starts by relearning what the last one knew. Results that serve different purposes, are too much to judge at once, or are risky enough to need their own check are separate children. A scope that is one result needs no children, unless the parent's type has a review and no seat that builds: then it gets one child, which holds the build, and the parent keeps the review.
+Size each child so it can be finished and judged on its own: whether it is done can be told without waiting for a sibling. A part that cannot be finished or judged alone belongs to its neighbour, and small related results that can be judged together are one child. So are results that can only be produced one after another by building on each other, while one worker can hold them all: dividing them saves no time, and each new worker starts by relearning what the last one knew. Results that serve different purposes, are too much to judge at once, or are risky enough to need their own check are separate children. A scope that is one result gets no child and no building agent: the session builds it on the parent.
 
 ## Edges
 
@@ -31,3 +31,5 @@ Read the waves off the edges instead of designing them: the first wave is the it
 ## Record
 
 Record the items, the edges and each edge's reason where the parent's schema asks for them: a note whose guidance calls for the breakdown, in the form that guidance gives. Where no note asks, the items and edges on the server are the record; do not add a note of your own.
+
+Then give the parent each declared trait whose `appliesWhen` (`config` `effective` `traits`) the cut now fits.

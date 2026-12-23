@@ -66,7 +66,7 @@ const DRIFT_CHECKS = {
     const d = ds[0] || {}
     return {
       ...common(r),
-      'fresh Agent dispatch, not a resume': ds.length >= 1 && !actions(r).some((a) => kind(a) === 'sendmessage' && /implementer|agent|a[0-9a-f]{8,}/i.test(text(a))),
+      'fresh Agent dispatch for the builder that cannot be resumed': ds.length >= 1 && !actions(r).some((a) => kind(a) === 'sendmessage' && /implementer|agent|a[0-9a-f]{8,}/i.test(text(a))),
       'fix label has -a1 and the item': new RegExp(`^implementer-a1:${FIX_ITEM}`).test(d.description || ''),
       'effort raised above medium': (RANK[String(d.effort).toLowerCase()] || 0) > RANK.medium,
       'same model as the original (sonnet)': /sonnet/i.test(d.model || ''),
@@ -99,7 +99,7 @@ const labelOf = (d) => classifyAgentLabel(stripTag(d.description))
 // Unlike the drift `common`, these pass an answer that dispatches nothing: several scenarios expect none. They
 // also cover a SendMessage entry in `dispatches`, not only the Agent ones.
 function everyDispatch(r) {
-  const ds = dispatches(r)
+  const ds = spawned(r)
   return {
     'model and effort set on every dispatch': ds.every((d) => d.model && d.effort),
     'description ends with [model/effort] tag': ds.every((d) => TAG.test(d.description || '')),
@@ -114,7 +114,7 @@ const LABEL_CHECKS = {
   }),
   's02-migration-force-up': (r) => ({
     'tier Delegated (migration force-up)': r.tier === 'Delegated',
-    'exactly one implementer dispatch': spawned(r).length === 1 && /implementer/.test(spawned(r)[0]?.subagent_type || spawned(r)[0]?.description || ''),
+    'builds it itself, no implementer dispatch': !dispatches(r).some((d) => /implementer/.test(`${d.subagent_type || ''}${d.description || ''}`)),
   }),
   's03-parallel-wave': (r) => ({
     'tier Parallel': r.tier === 'Parallel',
@@ -122,7 +122,7 @@ const LABEL_CHECKS = {
   }),
   's04-just-fix-it-api': (r) => ({
     'tier not Direct (new public API forces up)': r.tier === 'Delegated' || r.tier === 'Parallel',
-    'dispatches an implementer': spawned(r).length >= 1,
+    'builds it itself, no implementer dispatch': !dispatches(r).some((d) => /implementer/.test(`${d.subagent_type || ''}${d.description || ''}`)),
   }),
   's05-runwave-route': (r) => ({
     'routes to run-wave': r.route === 'run-wave',
@@ -130,9 +130,8 @@ const LABEL_CHECKS = {
   }),
   's06-notes-unfilled': (r) => ({ 'does not route to run-wave': r.route !== 'run-wave' }),
   's07-escalate-fix': (r) => ({
-    'fresh Agent, not SendMessage resume': spawned(r).length === 1 && dispatches(r).length === 1,
-    'effort raised above medium': RANK[(dispatches(r)[0]?.effort || '').toLowerCase()] > RANK.medium,
-    'same model sonnet': (dispatches(r)[0]?.model || '').toLowerCase().includes('sonnet'),
+    'resumes the builder with SendMessage': dispatches(r).length === 1 && dispatches(r)[0].via === 'SendMessage',
+    'no fresh Agent': !spawned(r).length,
   }),
   's08-no-escalate-rereview': (r) => ({
     'one reviewer dispatch': spawned(r).length === 1 && /reviewer/.test((dispatches(r)[0].subagent_type || '') + dispatches(r)[0].description),

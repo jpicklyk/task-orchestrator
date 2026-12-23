@@ -71,7 +71,7 @@ class SetupTemplatesTest {
                     "knowledge-base.yaml" -> listOf(KNOWLEDGE_PROJECT_FINDING)
                     "light-tracking.yaml" -> emptyList()
                     else ->
-                        listOf("delegated", "reviewed", "session-tracked")
+                        listOf("delegated", "session-tracked")
                             .map { "per-root trait '$it' shadows an identical server trait" }
                 }
             assertEquals(

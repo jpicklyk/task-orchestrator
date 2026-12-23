@@ -181,7 +181,7 @@ AskUserQuestion(questions: [{
   header: "Template",
   multiSelect: false,
   options: [
-    { label: "Software delivery (recommended)", description: "Features, stories and bugs, plus a light type for quick fixes, with agent seats, a feature review and your acceptance." },
+    { label: "Software delivery (recommended)", description: "Features, stories and bugs, plus a light type for quick fixes, with agent seats, a review of larger or risky features and your acceptance." },
     { label: "Light tracking", description: "One task type with a short intent note; no seats and no review." },
     { label: "Knowledge base", description: "Topics, entries and sources with no phases; pages for write-ups." }
   ]

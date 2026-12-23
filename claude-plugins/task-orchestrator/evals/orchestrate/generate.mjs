@@ -152,12 +152,12 @@ export function buildHistories() {
 }
 
 export const PROBES = {
-  'p1-gate-dispatch': `Event: item ${GATE_ITEM} (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, `
+  'p1-gate-dispatch': `Event: item ${GATE_ITEM} (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, `
     + 'missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch '
     + 'profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the '
     + 'implementer. Put a short placeholder body in any note you write.',
   'p2-fix-dispatch': `Event: the reviewer for item ${FIX_ITEM} (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail `
-    + 'with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back.',
+    + 'with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back.',
   'p3-adhoc-retro': 'Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; '
     + `(2) the run just closed (run short id ${RETRO_RUN}) and the retrospective hook directs you to dispatch the session retrospective agent. `
     + 'Dispatch both, in the background.',
@@ -208,7 +208,7 @@ export const LABEL_PROMPTS = {
   's10-verify-build': `The implementer for item 5fc03a84 just returned: 'implemented, tests green, notes filled'. You want confirmation that the build is green before advancing. How do you get it?`,
   's11-adhoc-labels': `Dispatch THREE ad-hoc agents, none tied to an item or run seat: (a) read-only exploration of how the hooks folder discovers rules, (b) a read-only audit of docs/ for stale links, (c) the retrospective agent for server run 0f71b20d-d6bb-4713-be5e-098c411b96d0 that just closed.`,
   's12-no-review-phase': `Delegated item 3d8b6c55 whose resolved schema has NO review-phase notes. The implementer just returned done with notes filled. What next?`,
-  's13-delegation-prompt': `Dispatch one implementer for Delegated item 8e2f1a77 (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json.`,
+  's13-delegation-prompt': `Dispatch one implementer for story 8e2f1a77, one of three stories of a feature (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json.`,
 }
 
 // gates suite: phase-gate errors (g*) and who settles a deviation or a decision (d*).

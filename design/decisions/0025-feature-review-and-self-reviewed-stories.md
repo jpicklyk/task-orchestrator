@@ -1,6 +1,6 @@
 # 0025 One independent review per feature; stories are built, tested and self-reviewed by their implementer
 
-**Status:** Accepted | **Date:** 2026-12-01 | **Source:** Schema tradeoff analysis (removed; in git history), risk theme T1 and coupling U3 ("T1 options"); owner discussion 2026-12-01, which replaced the first draft's review placement (choices 1c and 2a) with this model; the feature reviews of `1f7c67b2`, `333e0248` and `9b3cdb82`
+**Status:** Accepted, superseded in part by [0030](0030-one-story-work-is-built-by-the-planning-session.md) | **Date:** 2026-12-01 | **Source:** Schema tradeoff analysis (removed; in git history), risk theme T1 and coupling U3 ("T1 options"); owner discussion 2026-12-01, which replaced the first draft's review placement (choices 1c and 2a) with this model; the feature reviews of `1f7c67b2`, `333e0248` and `9b3cdb82`
 
 **Amended 2026-12-02:** after a review of the records against each other and against #860. The feature type declares its reviewer seat; a trait that adds review notes brings `story-review`, and `needs-test-author` also brings `planned`; acceptance criteria have one home; every feature with a review phase is reviewed, one story or many; the orchestrator rules a Fail where no planner seat exists; the Fail record extends the `dispatch-provenance` purpose grammar. Why: the first text left a feature reviewer with no seat, a blind-test story with no owner for its `test-plan`, and two homes for acceptance criteria.
 

@@ -1,7 +1,7 @@
 | Criteria | Tier | Pipeline |
 |----------|------|----------|
 | 1-2 files, known fix, no migration/new API | **Direct** | Orchestrator edits, tests, reviews inline |
-| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | One implementer subagent builds, tests and self-reviews; a separate reviewer only when the schema has a review phase |
+| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | The session builds it on the item and checks its own work; a separate reviewer only when the item holds review notes for one |
 | 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |
 
 **Force-UP signals** (bump tier regardless of file count):
@@ -11,6 +11,7 @@
 - User says "let's plan" / collaborative language -> min Delegated
 
 **Force-DOWN signals:**
+- The scope is one result, however many files -> max Delegated
 - User says "just fix it" / "quick" -> Direct (unless complexity contradicts)
 - The item's type resolves to the `default` schema, or the item is schema-free -> eligible for Direct
 

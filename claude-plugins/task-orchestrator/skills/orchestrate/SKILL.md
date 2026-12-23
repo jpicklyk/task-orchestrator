@@ -17,7 +17,7 @@ Classify every piece of work into a tier before starting; the tier decides how m
 | Criteria | Tier | Pipeline |
 |----------|------|----------|
 | 1-2 files, known fix, no migration/new API | **Direct** | Orchestrator edits, tests, reviews inline |
-| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | One implementer subagent builds, tests and self-reviews; a separate reviewer only when the schema has a review phase |
+| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | The session builds it on the item and checks its own work; a separate reviewer only when the item holds review notes for one |
 | 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |
 
 **Force-UP signals** (bump tier regardless of file count):
@@ -27,6 +27,7 @@ Classify every piece of work into a tier before starting; the tier decides how m
 - User says "let's plan" / collaborative language -> min Delegated
 
 **Force-DOWN signals:**
+- The scope is one result, however many files -> max Delegated
 - User says "just fix it" / "quick" -> Direct (unless complexity contradicts)
 - The item's type resolves to the `default` schema, or the item is schema-free -> eligible for Direct
 
@@ -40,14 +41,14 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 | Item | one item of the lightest declared type that fits, created before the first edit | the item's own type | the item's own type |
 | Plan mode | skip | optional | required |
 | Queue notes | those its type requires (the light type has none) | fill per schema | fill per schema |
-| Implementation | orchestrator inline, no subagent, no delegation metadata | one implementer subagent, which builds, tests and self-reviews | parallel worktree agents, each building, testing and self-reviewing its child |
-| Review | inline (orchestrator) | separate agent, only when the schema has a review phase | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
+| Implementation | orchestrator inline, no subagent, no delegation metadata | this session, on the item; no implementer agent | parallel worktree agents, each building, testing and self-reviewing its child |
+| Review | inline (orchestrator) | separate agent, only when the item holds review notes for one | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
 
 A force-down to Direct whose natural type declares seats or required queue notes takes the lightest declared type instead: no seats and no required queue note, `default` where declared; with none that light, the lightest one, its notes filled inline.
 
-Review applies only when the item's schema declares review-phase notes; otherwise work advances straight to terminal. Detect it from `newRole` in the `advance` result and skip review dispatch. The implementer's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, which every parent whose schema has a review phase gets, whatever its child count.
+Review applies only when the item holds review notes a reviewer seat owns; an acceptance note alone needs no reviewer. Detect it from `missingBySeat` in `items_read` `context` and skip review dispatch. A builder's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, where the parent holds review notes (the trait that brings them says when).
 
-**Delegating is a choice.** The pipelines above are the usual shape. A subagent keeps its file reads and build output out of your context and lets independent streams run side by side; it also starts from only your prompt, and you see only its report. Build a Delegated change yourself when briefing and checking an agent would cost more than that saves. An independent seat the schema declares (a reviewer, a test author) is still a separate agent.
+**One result, one builder.** When the work at hand is one result (one item with no children), it gets no child and no building agent: this session builds it on the item, whatever its tier or file count. An independent seat (a reviewer, a test author) is still a separate agent.
 
 **Director mode.** No tier runs inline: Direct and Delegated work becomes ONE background `Agent` (`run_in_background: true`, `model` set) that runs the pipeline above; Parallel work goes to an orchestrator (see [coordinator-tiers.md](../_shared/coordinator-tiers.md)). A background agent dispatched by a director is not in director mode: it runs the tiers above.
 
@@ -59,13 +60,13 @@ Model and effort per kind of work come from the plugin's dispatch policy: load `
 
 **Always set `model` AND `effort` explicitly** on every Agent dispatch: an omitted `model` runs on the orchestrator's own model, and an omitted `effort` runs at the model's default (`dispatch-model-guard` denies both).
 
-**A fix after a failed test or review runs at a raised effort.** When a hand-dispatched implementer's or test author's work fails a test or a review and you send the fix back, dispatch a FRESH agent (not a `SendMessage` resume: a resumed agent keeps its effort) with the same model and the effort the policy's `escalate` rule gives: the base effort raised by the step, which is 1 plus the seat's earlier fixes after a failed review or test, capped at the policy's `escalation.ceiling` (`model-effort` states it). A failure past the ceiling is a decision for a person, not another cycle at the same effort. A late carry-in or a breach replacement is not a failure and keeps the original effort; reviewers never escalate. Inside a run, `reseat --cause` computes this for you (run-wave `post-run.md`). The brief of a hand-dispatched fix names the findings without limiting it to them: it fixes and reports a related bug, and only reports one whose fix changes scope, a test oracle or a design decision. When others are writing in the same worktree, it also keeps to its own files. Before the re-review, rule on whatever a fix only reported and have what should be fixed fixed.
+**A fix after a failed test or review goes back to the builder.** Work this session built: fix the findings and related bugs yourself, in one pass. A hand-dispatched implementer or test author: resume it (`SendMessage`) to fix its own story. Only when it cannot be resumed, or its fix fails again, dispatch a FRESH agent with the same model and the effort the policy's `escalate` rule gives: the base effort raised by the step, which is 1 plus the seat's earlier fixes after a failed review or test, capped at the policy's `escalation.ceiling` (`model-effort` states it). A failure past the ceiling is a decision for a person, not another cycle at the same effort. A late carry-in or a breach replacement is not a failure and keeps the original effort; reviewers never escalate. Inside a run, `reseat --cause` computes this for you (run-wave `post-run.md`). The brief of a delegated fix names the findings without limiting it to them: it fixes and reports a related bug, and only reports one whose fix changes scope, a test oracle or a design decision. When others are writing in the same worktree, it also keeps to its own files. Before a re-review or closing, rule on whatever a fix only reported and have what should be fixed fixed.
 
 **Show the assignment in the dispatch `description`.** Start the `description` with the agent's label from the run-wave [Label rule](../run-wave/references/post-run.md) and end it with ` [<model>/<effort>]`: the app's background-task list shows only that string, and the run-wave workflows put the same tag on their labels, so a reader sees what each agent is for and what it was assigned without opening it. The label is the whole text before the tag, and the task's detail goes in the prompt. The tag carries the class's model and effort from `task-orchestrator:model-effort`, never a value remembered here. Good descriptions look like these (`<m>/<e>` stands for that pair):
 
 - a fresh seat on an item: `implementer:5fc03a84 [<m>/<e>]`
-- a fix after a failed test or review: `implementer-a1:5fc03a84 [<m>/<e>]`
-- a fix on a parent feature, under the parent's short id: `implementer-a1:96978df0 [<m>/<e>]`
+- a fresh fix agent after a failed test or review: `implementer-a1:5fc03a84 [<m>/<e>]`
+- a fresh fix agent on a parent feature, under the parent's short id: `implementer-a1:96978df0 [<m>/<e>]`
 - a re-review: `reviewer-a1:5fc03a84 [<m>/<e>]`
 - an agent with no item: `research:hooks-rule-discovery [<m>/<e>]`
 - a run's retrospective: `retrospective:0f71b20d [<m>/<e>]`
@@ -100,7 +101,7 @@ Before dispatching a seat at a feature or wave parent, branch on the parent's ro
 
 **Batch writes.** One `ops[]` call carries many writes (`items_write`, `notes_write`, `deps_write` and `advance` all take an array).
 
-Delegation prompts must include entity ids and full context; subagents start fresh.
+Delegation prompts include entity ids and the context needed; subagents start fresh. A builder's brief carries ids, paths, rules (the project's verify commands among them) and the report form: add no testing, screenshot or polish advice of your own.
 
 ### Judgment stays, mechanical work goes down
 
@@ -138,7 +139,7 @@ Subagents write findings into their work item's notes; their final message back 
 
 ### Delegation metadata
 
-If your project defines a `delegated` trait, apply it to Delegated and Parallel items so the note below is schema-visible rather than convention-only. Traits are an array. Set it at creation, `"traits": ["delegated"]` on the `items_write` `create` (or tree child), or add it later with an update, which REPLACES the list, so send the full list:
+If your project defines a `delegated` trait, apply it to items a subagent works on so the note below is schema-visible rather than convention-only. Traits are an array. Set it at creation, `"traits": ["delegated"]` on the `items_write` `create` (or tree child), or add it later with an update, which REPLACES the list, so send the full list:
 
 ```to-call
 {"tool": "items_write", "op": "update", "args": {"id": "4b7d0e19", "traits": ["needs-docs-accuracy-review", "delegated"]}}

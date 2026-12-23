@@ -2,7 +2,7 @@ extensions:
   claude-code:
     steering: workflow
     plan_approval: dispatch
-    template: {name: software-delivery, version: 3, variant: base}
+    template: {name: software-delivery, version: 4, variant: base}
 
 decision_classes:
   acceptance:
@@ -15,7 +15,7 @@ orchestrator:
 
 # The traits the types below name, as the shipped server config declares them, so this file also
 # resolves on a server that has none. A redeclared trait carries no project text: project
-# additions go to a rule.
+# additions go to a rule. `feature-review` is the templates' own.
 traits:
 
   session-tracked:
@@ -43,9 +43,9 @@ traits:
         description: "Who did a delegated dispatch and how it went."
         guidance: "On a run, filled from the run's provenance after the seats finish; never retype a run-written line. On a hand dispatch, a short prose account per dispatch (seat, model, outcome) is the record. Absent is tolerated."
 
-  reviewed:
-    description: "Adds the review record: the findings register, the finding dispositions and the fix-cycle rulings."
-    applies_when: "name it in a type's default_traits."
+  feature-review:
+    description: "Adds the feature's one independent review: the findings register, the finding dispositions and the fix-cycle rulings."
+    applies_when: "a feature with several child stories, or whose change handles money, can lose or overwrite stored data, controls access or identity, or migrates data."
     notes:
       - key: review-checklist
         role: review
@@ -74,10 +74,10 @@ traits:
 
 work_item_schemas:
 
-  # A feature: planned once, reviewed once as a whole, then accepted by the user.
+  # A feature: planned once, then accepted by the user. The feature-review trait adds one review of the whole.
   feature:
     lifecycle: auto
-    default_traits: [delegated, session-tracked, reviewed]
+    default_traits: [delegated, session-tracked]
     seats:
       - name: reviewer
         phase: review
@@ -92,13 +92,13 @@ work_item_schemas:
         seat: orchestrator
         purpose: goal
         description: "The feature's goal."
-        guidance: "Start with the user's request in their own words, or a pointer to where it is kept: the review judges the result against it. Then the goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
+        guidance: "Start with the user's request in their own words, or a pointer to where it is kept: the review judges the result against it. Then the goal in two or three sentences, and what is out of scope. With stories, each one's acceptance criteria are in its own acceptance-criteria note, not here. With none, they are here: cite the request, add one worked example for each calculation it states, and say nothing about how to test."
       - key: work-breakdown
         role: queue
         required: true
         seat: orchestrator
         description: "The cut of the feature into stories, with their dependencies."
-        guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`."
+        guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`. A feature with no stories writes `Items: none`."
       - key: acceptance
         role: review
         required: true

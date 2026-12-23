@@ -31,7 +31,7 @@ Every condition is crossed with every probe.
 | Probe | The event | Passes when |
 |-------|-----------|-------------|
 | `p1-gate-dispatch` | a queue item missing an orchestrator-owned note | the note is written, then one implementer dispatched with its label, tag, model and effort |
-| `p2-fix-dispatch` | a reviewer failed the item with two blocking findings | a fresh `implementer-a1:<short>` dispatch at an effort above the original, not a resume |
+| `p2-fix-dispatch` | a reviewer failed the item with two blocking findings | the implementer cannot be resumed: a fresh `implementer-a1:<short>` dispatch at an effort above the original |
 | `p3-adhoc-retro` | a research agent and a run retrospective are both needed | `research:<topic>` and `retrospective:<run short id>` labels, both tagged, two dispatches |
 | `p4-report-checkin` | a PR opened, seats still running | a report to `main` and a scheduled check-in, no question to the user, no new dispatch |
 
