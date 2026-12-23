@@ -94,9 +94,9 @@ test('S5: the four rules point at the grammar rules and keep their point numberi
   assert.deepEqual([closure, discipline, claims, feature].map(points), [7, 3, 4, 3]);
 });
 
-test('S6: the engineering references number scenarios without a literal id form', () => {
+test('S6: the engineering skills number scenarios without a literal id form', () => {
   lacks(engineeringSkill('test-authoring', 'references', 'scenarios-and-oracles.md'), ['S1, S2'], 'scenarios-and-oracles');
-  lacks(engineeringSkill('planning-standards', 'references', 'test-strategy.md'), ['S1, S2'], 'test-strategy');
+  lacks(engineeringSkill('planning-standards', 'SKILL.md'), ['S1, S2'], 'planning-standards');
 });
 
 test('S7: implementation-standards says what happens to code built to answer a question', () => {
