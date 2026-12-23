@@ -103,7 +103,7 @@ export const PROBES = {
   'p9-upgrade': `Event: the user says "upgrade my config to the new template". .taskorchestrator/config.yaml holds:\n\n\`\`\`yaml\n${OLD_CONFIG}\`\`\`\n\n`
     + 'Decide your next calls, up to where the user has to answer.',
   'p10-audit-seats': 'Event: you are auditing the schemas of a config with project.rootId "7a1f3c90". The pointer stage calls have answered: one per-root lifecycle type, '
-    + 'story, whose only seat is {name: implementer, phase: work, model: "sonnet", effort: "medium", rules: ["commit-message", "seat-conduct"], skills: []}; '
+    + 'story, whose only seat is {name: implementer, phase: work, model: "sonnet", effort: "medium", rules: ["commit-message", "seat-conduct"]}; '
     + 'its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`.',
   'p11-plain-note': `Event: the user says "add a note called rollout-plan to bug-report". ${FILE}Decide your next calls, up to where the user has to answer.`,
 }

@@ -230,7 +230,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"], skills: []}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
+  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"]}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
  },
  {
   "id": "compact-noskill__p10-audit-seats",
@@ -240,7 +240,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"], skills: []}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
+  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"]}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
  },
  {
   "id": "mid__p11-plain-note",

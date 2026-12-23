@@ -6,7 +6,7 @@ Bring a config that a setup template wrote up to the shipped template. Change on
 
 Read `extensions.claude-code.template` (`name`, `version`, `variant`). The shipped template is the file in [templates/](templates/) whose `template:` line has the same `name` and `variant`.
 
-**Dead skill names**, in every `skill`, `skills` and seat `skills` value: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead. Offer to remove those names only, from whatever list holds them.
+**Dead skill names**, in every `skill`, `skills` and seat `skills` value: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead. Offer to remove those names only, wherever they appear. A note left with no skill loses its `skill` key and any `skill_mode`; a seat's list may become `[]`.
 
 **Template changes**, when the recorded version is lower than the shipped one and [the list below](#what-version-3-changed) covers it: for each listed value, compare the file's decoded value.
 
