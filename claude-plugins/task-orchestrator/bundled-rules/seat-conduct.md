@@ -11,8 +11,10 @@ How a dispatched seat keeps its report short and its working environment clean w
    failing, before the fix.
 5. **Test each rule so that a wrong reading fails.** For every rule the request states, work out the
    expected result by hand from the request, never from the code, and choose inputs where a likely
-   wrong reading of the rule, or a limit off by one, gives a different result. A test
-   over random or many cases runs for half a minute at most, also while you develop.
+   wrong reading of the rule, or a limit off by one, gives a different result.
+6. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
+   test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
+   also while you develop.
 
 ## claude:
 
