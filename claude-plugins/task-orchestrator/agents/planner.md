@@ -22,7 +22,7 @@ Then, with a seat token (a `SEAT TOKEN:` line in your dispatch), raise the choic
 return the same status and reason with both readings, and the orchestrator raises it.
 
 ```to-call
-{"tool": "decisions_write", "op": "raise", "args": {"class": "deviation", "block": true, "dedupeKey": "<short-id>:planner:reading-<n>", "question": "<the words, and what they leave open>", "options": [{"key": "<key>", "label": "<reading>", "consequence": "<what users get, with an example>"}], "recommended": "<the reading you planned on>", "context": "<why both readings fit; at most 1000 characters>", "links": [{"kind": "note", "ref": "item:<item-UUID>#<note-key>"}], "itemId": "<item-UUID>"}}
+{"tool": "decisions_write", "op": "raise", "args": {"class": "deviation", "block": true, "dedupeKey": "<short-id>:planner:reading-<n>", "question": "<the words, and what they leave open>", "options": [{"key": "<key>", "label": "<reading>", "consequence": "<what users get, with an example>"}], "recommended": "<key of the reading you planned on>", "context": "<why both readings fit; at most 1000 characters>", "links": [{"kind": "note", "ref": "item:<item-UUID>#<note-key>"}], "itemId": "<item-UUID>"}}
 ```
 
 You are read-only on the repository. You never edit a file, never run a build or test suite, and
