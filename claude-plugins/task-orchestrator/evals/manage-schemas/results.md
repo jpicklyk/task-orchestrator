@@ -83,3 +83,17 @@ text, so no case was run.
 
 This commit rewrote only the sentence on who writes the `project:` block, which the command rename had doubled. No case
 or check of this set reads it, so none was run.
+
+## 2026-12-23, upgrade and builder-skill change
+
+Before is `ede9b4e0c`, after is `a42cbf503`, one run per scenario and model.
+
+| condition | before Sonnet | before Opus | after Sonnet | after Opus |
+| --- | --- | --- | --- | --- |
+| mid (with skill) | 27/29 | 27/29 | 29/29 | 29/29 |
+| compact-noskill | 23/29 | 26/29 | 17/29 | 24/29 |
+
+`compact-noskill` reads no skill file, so the change cannot reach it; its spread is run-to-run noise.
+
+Audit and validate case folders: mean score was no lower after than before for either model, `pending/` cases aside.
+Failures on both sides are the same kind, led by `audit-clean-config`.

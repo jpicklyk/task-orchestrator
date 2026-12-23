@@ -261,3 +261,15 @@ was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on t
 | k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-2 | claude-sonnet-5-6 | medium | pass | start, init |
 | k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-3 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
 | k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-4 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| b1-fresh | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start |
+| b4-personal | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start, init |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final | sonnet | medium | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| b1-fresh | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | 77a0f958f | final | opus | medium | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| b9-old-template | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start |
+| b4-personal | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start, init |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | none |
+| b2-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-opus-5-6 | medium | pass | start |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-sonnet-5-6 | medium | pass | none |
