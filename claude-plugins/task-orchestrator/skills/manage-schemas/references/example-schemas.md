@@ -54,7 +54,7 @@ Schema for a story, a child work item of a feature. One seat, the implementer, b
         required: true
         seat: orchestrator
         description: "The story's acceptance criteria, numbered AC n, written when the feature is broken down."
-        guidance: "One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity. Cite a requirement the request already states by its id or place instead of restating it, and write a criterion only for what it leaves open. Add no behaviour nobody asked for, and leave how it is tested to the builder. The implementer's `Tests:` lines and the feature review cite these numbers."
+        guidance: "One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity. Cite a requirement the request already states by its id or place instead of restating it, and write a criterion only for what it leaves open. Add no behaviour nobody asked for, and leave how it is tested to the builder. For each rule by which the request has something calculated, divided, ordered or timed, add one worked example: small numbers and the result, derived step by step from the request's exact words, with inputs where another plausible reading would give a different result. The implementer's `Tests:` lines and the feature review cite these numbers."
       - key: implementation-notes
         role: work
         required: true

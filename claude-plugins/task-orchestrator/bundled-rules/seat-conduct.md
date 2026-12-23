@@ -9,6 +9,9 @@ How a dispatched seat keeps its report short and its working environment clean w
 3. **Bound your searches.** Search inside the working tree and known caches, and never search from `/` or a drive root.
 4. **Leave working code working.** Never break it to watch a test fail. Only a bug fix's test is seen
    failing, before the fix.
+5. **Test each rule so that a wrong reading fails.** For every rule the request states, work out the
+   expected result by hand from the request, never from the code, and choose inputs where a likely
+   wrong reading of the rule, or a limit off by one, gives a different result.
 
 ## claude:
 
