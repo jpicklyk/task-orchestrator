@@ -280,7 +280,7 @@ traits:
   # Decision 0025: the separate reviewer of a story, bug-fix or plugin-change is a trait. The review record is the reviewed trait's notes.
   story-review:
     description: "Adds a separate reviewer seat and the review record to a feature-task, bug-fix or plugin-change, so the item is checked independently."
-    applies_when: "every standalone bug-fix or plugin-change, and every standalone feature-task above the Direct tier, skipped only when a parent feature's review covers it, or for the post-merge live-acceptance holder, which changes no files; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
+    applies_when: "every standalone bug-fix or plugin-change, and every standalone feature-task above the Direct tier, skipped only when a parent feature's review covers it, or for the post-merge live-acceptance holder, which changes no files; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review). On a child of a feature, write the reason in the parent's work-breakdown first, as `story-review (<why>)`; a child with no reason to write does not carry it."
     seats:
       - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: medium, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes: *reviewed-notes
@@ -288,7 +288,7 @@ traits:
   # Decision 0025: a story, bug-fix or plugin-change is planned by an agent only when it carries planned.
   planned:
     description: "Adds a planner seat and its task-scope note to a feature-task, bug-fix or plugin-change: the technical plan, written after reading the code."
-    applies_when: "a feature-task, bug-fix or plugin-change whose acceptance-criteria, diagnosis or specification cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to one of those types (needs-migration-review, needs-perf-review, has-carry-ins)."
+    applies_when: "a feature-task, bug-fix or plugin-change whose acceptance-criteria, diagnosis or specification cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to one of those types (needs-migration-review, needs-perf-review, has-carry-ins). On a child of a feature, write the reason in the parent's work-breakdown first, as `planned (<why>)`; a child with no reason to write does not carry it."
     seats:
       - { name: planner,      phase: queue, model: opus, effort: medium, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [check-remote-first, planning-sweeps, review-cited-claims, seat-conduct] }
     notes:

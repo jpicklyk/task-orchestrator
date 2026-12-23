@@ -94,6 +94,15 @@ test('one-item, capture and no-materialisation', () => {
   assert.equal(ok('no-materialisation', { ...captured, turns: [write] }), false);
 });
 
+test('separate-items needs the exact count and no invented parent', () => {
+  const at = (...items) => obs({ case: { separate: 2 }, items });
+  const a = item('aaa00000', 'Date filter', { parentId: 'root0000' });
+  const b = item('bbb00000', 'Welcome email', { parentId: 'root0000' });
+  assert.equal(ok('separate-items', at(a, b)), true);
+  assert.equal(ok('separate-items', at(a)), false);
+  assert.equal(ok('separate-items', at(a, { ...b, parentId: 'aaa00000' })), false);
+});
+
 test('schema-free items carry no notes', () => {
   const free = item('fre00000', 'Serializer', { schema: [], notes: [] });
   assert.equal(ok('schema-free', obs({ items: [free] })), true);

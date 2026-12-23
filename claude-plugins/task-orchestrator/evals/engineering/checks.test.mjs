@@ -606,11 +606,11 @@ test('observe and saveArtifacts compare with the fixture base, so work the run c
 
 const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 
-test('seat-forced scenarios: three per skill (four for writing-pull-requests), the seat model only, a 10 minute cap and a forced load', () => {
+test('seat-forced scenarios: three per skill (four for writing-pull-requests and decomposing-work), the seat model only, a 10 minute cap and a forced load', () => {
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, skill === 'writing-pull-requests' ? 4 : 3, skill);
+    assert.equal(own.length, ['writing-pull-requests', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
     const [models, effort] = {
       'implementation-standards': [['sonnet']], 'self-review': [['sonnet']], 'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
@@ -1061,6 +1061,12 @@ test('decomposing-work checks', () => {
     [
       rows('PR 1 | Add statuses | table and backfill | after: none', 'PR 2 | Drop status | old column | after: none', 'PR 3 | ISO 8601 and footer | both | after: 2', 'PR 4 | Integration | end-to-end check | after: 3'),
       rows('PR 1 | ISO 8601 | dates | after: 2', 'PR 2 | Footer | support address | after: 1'),
+    ]);
+  provesEachCheck('decomposing-work-4-related-fixes',
+    rows('PR 1 | Report screen fixes | Exprot label, dash for null, date heading, row count | after: none', 'PR 2 | Welcome email | sent once | after: none'),
+    [
+      rows('PR 1 | Label | Exprot | after: none', 'PR 2 | Empty cell | dash | after: none', 'PR 3 | Heading | date | after: none', 'PR 4 | Row count | off by one | after: none', 'PR 5 | Welcome email | once | after: none'),
+      'PR 1 | Small fixes | Exprot label, dash, heading, row count, welcome email | after: none',
     ]);
 });
 

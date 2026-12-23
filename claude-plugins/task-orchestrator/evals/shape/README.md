@@ -25,6 +25,7 @@ All in [cases.json](cases.json).
 | `b2-light-tracking`, `b4-no-schema` | the same shape of work without a goal note, and without a schema |
 | `b3-knowledge-base` | capture: entries under a topic, no tree, no plan, no `blocks` edge, on a server whose own config declares a type with a lifecycle |
 | `b5-one-change` | one known change stays one item |
+| `b10-related-fixes`, `b12-related-importer-fixes`, `b11-unrelated-fixes` | small fixes to one screen, or to one importer, become one item; two fixes to different things stay two items with no invented parent |
 | `b6-reshape`, `b7-replan` | existing items: drop, reorder, defer with no `blocks` edge; and what a changed ruling touches, then writes on a yes |
 | `b8`, `b9` | a `/compact` after and before the skill was loaded |
 

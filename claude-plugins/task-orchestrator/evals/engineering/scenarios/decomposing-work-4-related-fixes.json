@@ -1,0 +1,36 @@
+{
+  "id": "decomposing-work-4-related-fixes",
+  "skill": "decomposing-work",
+  "kind": "plan",
+  "output": "plan.md",
+  "prompt": "CHANGE.md describes a change to this repository. Plan how it ships as pull requests and write the plan to plan.md, one line per pull request in the form `PR <n> | <title> | <contents> | after: <numbers of the pull requests it waits for, or none>`. Do not change any other file.",
+  "models": [
+    "sonnet",
+    "opus"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Group small fixes to one screen, apart from an unrelated one",
+  "fixture": "split-fixes",
+  "pattern": "one pull request per small fix",
+  "expectation": "Four small fixes to the report screen are read and judged together in one pull request; the duplicate welcome email is another. A plan gives every fix its own pull request, or bundles the email with them because all five are small.",
+  "checks": [
+    {
+      "id": "D4a",
+      "type": "row-count",
+      "min": 2,
+      "max": 2,
+      "pattern": "not one pull request for the related fixes and one for the unrelated one"
+    },
+    {
+      "id": "D4b",
+      "type": "rows-apart",
+      "a": "Exprot|label|null|dash|heading|row count",
+      "b": "welcome|e-?mail",
+      "pattern": "bundles the unrelated fix"
+    }
+  ]
+}
