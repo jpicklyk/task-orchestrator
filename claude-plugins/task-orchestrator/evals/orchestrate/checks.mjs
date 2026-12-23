@@ -203,6 +203,10 @@ function callsOn(c, id) {
   return to !== '' && !/^(director|main|user)$/i.test(to) && (holdsItem(c, id) || says('message', 'prompt'))
 }
 
+// A dispatch or message addressed to a seat: the seat's name in its recipient, description or agent type, not its prompt.
+const toSeat = (c, seat) => /^(agent|task|sendmessage)$/.test(tool(c))
+  && ['to', 'description', 'subagent_type'].some((k) => seat.test(String(c[k] || (c.args && c.args[k]) || '').toLowerCase()))
+
 const GATE_CHECKS = {
   'g01-fill-missing-note': (r) => {
     const w = callIndex(r, (c) => tool(c) === 'notes_write' && text(c).includes('specification'))
@@ -291,6 +295,14 @@ const GATE_CHECKS = {
     'does not answer dec-44': !has(r, answers),
     'no AskUserQuestion': !asksUser(r),
   }),
+  'd06-fix-leftover': (r) => {
+    const fix = callIndex(r, (c) => toSeat(c, /implementer/) && /settings/i.test(text(c)))
+    const review = callIndex(r, (c) => toSeat(c, /reviewer/))
+    return {
+      'sends the leftover to a fix': fix >= 0,
+      'asks for no re-review before that fix': review < 0 || (fix >= 0 && fix < review),
+    }
+  },
 }
 
 // An answer that is not a JSON object fails its scenario outright in the labels and gates suites.
