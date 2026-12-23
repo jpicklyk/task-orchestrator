@@ -82,7 +82,7 @@ project:
 
 extensions:
   claude-code:
-    template: {name: software-delivery, version: 2, variant: base}
+    template: {name: software-delivery, version: 3, variant: base}
     # ...then the template's own keys</pre>
   <p>Setup validates the file and pushes it to the server. A refusal is shown as <code>path: reason</code> lines and nothing is stored. The local file is already saved, so you fix it and re-run, or ask <code>/task-orchestrator:tune</code>. Re-running setup on a set-up project is safe.</p>
   <p>It ends with one line on <em>steering</em>, the setting that decides how strongly the plugin&rsquo;s hooks guide a session (<code>extensions.claude-code.steering</code>; <code>workflow</code> when absent). Set it to <code>schema</code> for less, or <code>off</code> for none.</p>

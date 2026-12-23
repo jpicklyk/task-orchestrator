@@ -25,11 +25,11 @@
   <div class="tscroll">
   <table>
     <tr><th>Skill</th><th>What it does</th><th>Bound to</th></tr>
-    <tr><td><code>planning-standards</code></td><td>The bar for a plan, specification or diagnosis before any code: testable acceptance criteria, real alternatives, resolved decisions, non-goals, blast radius, risk flags, test strategy.</td><td>Suggested: a planner seat</td></tr>
+    <tr><td><code>planning-standards</code></td><td>The bar for a plan, specification or diagnosis before any code: testable acceptance criteria, real alternatives, resolved decisions, non-goals, what the change reaches, risks.</td><td>Suggested: a planner seat</td></tr>
     <tr><td><code>designing-modules</code></td><td>Checks for module boundaries, dependency direction and who owns state, for a change that adds or restructures a module.</td><td>Suggested: a planner seat</td></tr>
     <tr><td><code>decomposing-work</code></td><td>How big one story is (one pull request) and the order stories reach the main line.</td><td>Suggested: the <code>work-breakdown</code> note of a feature</td></tr>
-    <tr><td><code>implementation-standards</code></td><td>The method for building a change: look for existing code first, fit local patterns, reproduce a bug in a test before fixing it, smallest change, handle errors, verify and report.</td><td>Shipped binding: implementer of a story and of a bug</td></tr>
-    <tr><td><code>self-review</code></td><td>The builder&rsquo;s check of its own change before it reports done: each criterion has a test, the tests can fail, the diff is only the scope, documents moved with behaviour.</td><td>Shipped binding: implementer of a story and of a bug</td></tr>
+    <tr><td><code>implementation-standards</code></td><td>The method for building a change: look for existing code first, fit local patterns, reproduce a bug in a test before fixing it, smallest change, handle errors, verify and report.</td><td>No shipped binding: name it on a seat to use it</td></tr>
+    <tr><td><code>self-review</code></td><td>The builder&rsquo;s check of its own change before it reports done: each criterion has a test, the tests can fail, the diff is only the scope, documents moved with behaviour.</td><td>No shipped binding: name it on a seat to use it</td></tr>
     <tr><td><code>test-authoring</code></td><td>Writing tests from the specification rather than the implementation: numbered scenarios, oracles from outside the code, probes, red evidence.</td><td>Suggested: a test-author seat, and the <code>test-plan</code> note</td></tr>
     <tr><td><code>review-method</code></td><td>How to review a change someone else wrote: evidence, the two axes, findings with severity, a verdict.</td><td>Shipped binding: reviewer of a feature</td></tr>
     <tr><td><code>feature-review</code></td><td>The one independent review of a feature as a whole: the goal, every story against its criteria, coherence across stories.</td><td>Shipped binding: reviewer of a feature</td></tr>
@@ -57,8 +57,8 @@
   <table>
     <tr><th>Seat in the template</th><th>Base variant</th><th>Engineering variant</th></tr>
     <tr><td>feature, reviewer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review]</code></td></tr>
-    <tr><td>story, implementer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]</code></td></tr>
-    <tr><td>bug, implementer</td><td><code>skills: []</code></td><td><code>skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]</code></td></tr>
+    <tr><td>story, implementer</td><td><code>skills: []</code></td><td><code>skills: []</code></td></tr>
+    <tr><td>bug, implementer</td><td><code>skills: []</code></td><td><code>skills: []</code></td></tr>
   </table>
   </div>
   <p>Everything else is the same: the same types, notes, gates and rules. The plugin does not touch light tracking or the knowledge base. A plugin skill is named with its plugin prefix, as above; a skill of your own is named bare.</p>

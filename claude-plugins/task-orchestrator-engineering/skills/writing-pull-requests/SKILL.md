@@ -40,4 +40,4 @@ Where the project documents its own pull request template or conventions, they t
 
 ## Waiting on it
 
-To wait for checks or a merge, prefer `gh event listen --resource <pull request url> --event com.github.pull_request.<type>.v1 --timeout <duration>` (types `check_suite.status.changed`, `head.changed`, `merge_conflict`, `review.submitted`, `state.changed`) over polling. It exits after one event (status 8 is the timeout) and replays nothing: read the pull request once after `Listening for events.` appears, and again after every event. Poll when the command or the account does not support it.
+To wait for checks or a merge, prefer `gh event listen --resource <pull request url> --event com.github.pull_request.<type>.v1 --timeout <duration>` (types `check_suite.status.changed`, `head.changed`, `merge_conflict`, `review.submitted`, `state.changed`) over polling. It exits after one event (status 8 is the timeout) and replays nothing: read the pull request once after `Listening for events.` appears, and again after every event. Commit statuses and comments send no event: poll for those, and when the command or the account does not support events.

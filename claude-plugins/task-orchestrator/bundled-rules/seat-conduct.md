@@ -1,6 +1,6 @@
 # seat-conduct
 
-How a dispatched seat keeps its report short and its working environment clean when it returns.
+How a dispatched seat reports, tests its work, and leaves its working environment clean.
 
 1. **Report briefly.** Your final message is one or two lines: the item, the outcome and the note
    keys you filled. Never restate note content in it; the notes are the record.
@@ -14,7 +14,7 @@ How a dispatched seat keeps its report short and its working environment clean w
    the tests, straight from the request, and compare the two over many small random cases.
 6. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
-   also while you develop. Measure a speed requirement once, at the size the request states.
+   also while you develop, unless the request states a larger size. Measure a speed requirement once, at the size the request states.
 
 ## claude:
 

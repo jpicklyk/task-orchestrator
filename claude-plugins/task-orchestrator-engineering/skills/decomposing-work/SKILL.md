@@ -14,7 +14,7 @@ A story is one implementer's unit, and it ships as its own pull request: one bra
 
 So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
 
-Start from one story and divide only for a reason below. A part that cannot start until another part is built is the rest of that story, not a second one, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
+Start from one story and divide only for a reason below. A part that cannot start until another part is built is the rest of that story, not a second one, and this holds for a whole new application too, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both and no reason below keeps them apart, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
 ## How big a story is
 

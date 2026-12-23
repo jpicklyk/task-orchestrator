@@ -151,7 +151,7 @@ orchestrator:
   rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
 ```
 
-An implementer binds no generic method skill: the models build, test and check code without one, and the skill costs time and context on every build. Bind a skill there for what the model cannot know, such as the project's own standards. The parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
+An implementer binds no generic method skill: the models build, test and check code without one, and each skill adds to what every build has to read. Bind a skill there for what the model cannot know, such as the project's own standards. The parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
 
 Declaring seats makes the schema seat-aware: give every required note a `seat` (the base notes and the trait notes alike, `seat: orchestrator` for the orchestrator's records), or the run planner excludes the item for an unowned required note. A type that declares no seats is worked by the orchestrator inline and never planned into a run (`no declared seats`). The test author is an independent author because the trait's `test-manifest` note declares `independent_of: [implementer]` with `seat: test-author`, not because of its name.
 

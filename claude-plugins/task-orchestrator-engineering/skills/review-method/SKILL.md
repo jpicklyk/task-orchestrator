@@ -9,7 +9,7 @@ user-invocable: false
 Review what the diff does, not what its description says. Report; change no code and no tests.
 
 - **Evidence.** A test or build result counts only for the exact revision under review. Before you say something is missing or broken, open it, search for it or reproduce it.
-- **Look for** each stated criterion and what it implies; then what the criteria never mention: errors, repeats, overlaps, edges, untrusted input, and tests or documents the change leaves wrong.
+- **Look for** each stated criterion and what it implies; then what the criteria never mention: errors, repeats, overlaps, edges, untrusted input, tests or documents the change leaves wrong, and code that repeats what exists or that nobody asked for.
 - **Report everything you find**, at every severity, low-confidence ones included. Withhold nothing as too minor.
 - **Each finding:** axis (spec: does the right thing; standards: built well), `file:line`, what was expected and where that comes from, what was found, blocking or observation, and your confidence with what you did to check it.
 - **Blocking:** a criterion not met or dropped without a reason, a non-goal crossed, wrong behaviour someone can reach, a hidden failure, or a breach of a mandatory project standard. Anything else is an observation.

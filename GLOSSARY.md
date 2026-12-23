@@ -105,7 +105,7 @@ In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR`, `RunPermissions`.
 
 The one independent review of a parent item whose schema has a review phase, done in its review phase by the reviewer seat its type declares, after every child is terminal, whatever the child count. It judges the children's merged result against the parent's goal and every child's acceptance criteria, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
 
-Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, recorded in its work note and never in a review note.
+Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, which is never recorded in a review note.
 Don't call it: consolidated review.
 In code: rule `feature-closure`; the `feature-implementation` type's `reviewer` seat in this project's config.
 

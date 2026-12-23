@@ -2,7 +2,7 @@ extensions:
   claude-code:
     steering: workflow
     plan_approval: dispatch
-    template: {name: software-delivery, version: 2, variant: base}
+    template: {name: software-delivery, version: 3, variant: base}
 
 decision_classes:
   acceptance:
