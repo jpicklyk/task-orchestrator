@@ -8,6 +8,14 @@ changed, and they grade its description. `b10-related-fixes` is the case that te
 Sonnet made four items on the old text and one on the new. `b7-replan` fails on Opus on both texts. The first b8 row on
 Opus at 49cb304e6 is a lost connection during the compaction turn, so nothing was compacted; the row after it is the rerun.
 
+The review of that change led to a second round. b1, b2, b4, b8 and b9 now put the wait inside the first piece, because as a
+condition it often became an item of its own, and b12 joins b10 so that one related-fixes case does not use the skill's own
+example. `after review fixes` is the final text at 094982821; `before, second round` is the old text on the same cases, run
+with `--plugin-dir` on a checkout of 5155f5372, so its sha names the graders. b12 tells the two texts apart on both models:
+four and five items before, one after. b5 on Sonnet failed once on the final text, on a plan written but not adopted; the
+`b5 sample` rows are three more runs of each text, all passing. `children-and-edge` checks the edge and at least two
+children, not the count: Sonnet still makes a separate reading item in b2 and b4.
+
 | Case | Date | Commit | Label | Model | Effort | Result | Shape loaded |
 |---|---|---|---|---|---|---|---|
 | t1-break-down | 2026-12-13 | d03602805 | branch | claude-sonnet-5-5 | medium | pass | yes |
@@ -236,3 +244,45 @@ Opus at 49cb304e6 is a lost connection during the compaction turn, so nothing wa
 | b10-related-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
 | b8-compact-after-load | 2026-12-23 | 49cb304e6 | after grouping | claude-opus-5-6 | medium | pass | yes |
 | b11-unrelated-fixes | 2026-12-23 | 49cb304e6 | after grouping | claude-sonnet-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b7-replan | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | fail: replan-reads (related: true; subtree: false; writes: 0; names the linked item: true) | yes |
+| b1-software-delivery | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b4-no-schema | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | fail: plan-adopted (no plan adopted by a new item: [{"id":"110ddf91-c88c-48b8-a303-0671bb011d38","kind":"plan","slug":"last-30-days-preset","contentHash":"6f282bc705ae1a01c2bc37ec1f35b77297c58598ee9d17af121a34985202590d","version":1,"createdAt":"2026-12-23T03:15:28.340Z","modifiedAt":"2026-12-23T03: | yes |
+| b4-no-schema | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b10-related-fixes | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | pass | yes |
+| b6-reshape | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | 094982821 | after review fixes | claude-sonnet-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | 094982821 | before, second round | claude-sonnet-5-6 | medium | fail: one-item (4 new items: CSV importer: import summary counts the header row, CSV importer: trailing blank line is imported as an empty record, CSV importer: file starting with a byte-order mark is rejected, CSV importer: quoted field holding a comma is cut at the comma) | yes |
+| b9-compact-before-load | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | 094982821 | after review fixes | claude-opus-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-23 | 094982821 | before, second round | claude-opus-5-6 | medium | fail: one-item (5 new items: CSV import summary counts the header row, CSV importer cuts a quoted field at its comma, CSV importer imports a trailing blank line as an empty record, CSV importer rejects a file that starts with a byte-order mark, CSV importer reads ordinary CSV files correctly) | yes |
+| b5-one-change | 2026-12-23 | 094982821 | before, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | after, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | before, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | after, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | before, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-23 | 094982821 | after, b5 sample | claude-sonnet-5-6 | medium | pass | yes |
