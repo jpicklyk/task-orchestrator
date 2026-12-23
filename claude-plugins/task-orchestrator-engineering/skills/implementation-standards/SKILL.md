@@ -29,7 +29,7 @@ Work through these steps in order. Each step is short here; its reference file h
    write it from the bug's reproduction and see it fail against the unfixed code before the
    fix, then fix and see it pass. Detail: [verification](references/verification.md). Fix only
    a cause you have shown: [finding the cause](references/finding-the-cause.md). A fix for a review
-   finding is a bug fix.
+   finding that corrects behaviour is a bug fix.
 4. **Make the smallest change that meets the requirement.** Change only what the requirement
    needs: no unrelated cleanup, no speculative abstraction, no dead code, and no silent departure
    from the agreed design. Detail: [minimal change](references/minimal-change.md).

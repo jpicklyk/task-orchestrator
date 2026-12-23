@@ -12,7 +12,9 @@
   - **Existing surface**: every declaration the scenario touches predates the change. A bug fix's
     test fails on its assertion when run before the fix.
   - **New surface**: the scenario binds to a declaration the change introduces. Run before the
-    change it only fails to compile, which proves nothing about behaviour, so it owes no failing run.
+    change it only fails to compile, which proves nothing about behaviour. New behaviour owes no
+    failing run. A bug fix's test still does: add the declaration as a stub first, so the test
+    fails on its assertion.
 - The label comes from the specification. An author blind to the implementation cannot always
   tell which surfaces are new: where the specification does not say, mark the scenario "surface not
   stated" and say so, never guess.
