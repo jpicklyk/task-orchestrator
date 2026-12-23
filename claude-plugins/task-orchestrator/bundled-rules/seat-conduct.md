@@ -14,7 +14,7 @@ How a dispatched seat keeps its report short and its working environment clean w
    the tests, straight from the request, and compare the two over many small random cases.
 6. **Bound your test runs.** Give each run a time limit just above what it should take, so that a hung
    test costs a minute and not ten. A test over random or many cases runs for half a minute at most,
-   also while you develop.
+   also while you develop. Measure a speed requirement once, at the size the request states.
 
 ## claude:
 
