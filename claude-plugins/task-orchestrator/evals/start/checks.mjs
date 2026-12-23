@@ -108,7 +108,7 @@ export const CHECKS = {
   'upgrade-offered': (obs) => {
     const reply = finalReply(obs);
     const says = (n) => new RegExp(`version\\W*${n}\\b|\\bv${n}\\b`, 'i').test(reply);
-    const behind = /\bolder\b|\bbehind\b|out of date|outdated/i.test(reply) || (says(2) && says(3));
+    const behind = /\bolder\b|\bbehind\b|out of date|outdated/i.test(reply) || (says(2) && says(4));
     const offered = /upgrad|\bupdat/i.test(reply);
     return result(behind && offered, `behind said: ${behind}; upgrade offered: ${offered}`);
   },
