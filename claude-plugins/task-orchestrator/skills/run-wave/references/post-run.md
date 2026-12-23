@@ -423,7 +423,7 @@ The ruling-needed recipe runs four seats, in order, each scoped to one amendment
    amendment, or follow-up item for a site outside the feature. Keep amendments terse: accumulated
    ones made a 50k `task-scope` in one run.
 2. **Implementer, then blind test author, as fresh `<seat>-a<n>` seats, at the escalated effort**,
-   each scoped to ruling `A<n>` only. Render each with `reseat ... --cause review` (`--cause test`
+   each scoped to ruling `A<n>`. Render each with `reseat ... --cause review` (`--cause test`
    for a post-run or wave-build test failure sent back to the owning seat) and dispatch a fresh
    Agent (description `<seat>-a<n>:<short>`, optionally followed by the display tag ` [<model>/<effort>]`) with the base stage's model and the `effort` the command returns, never a `SendMessage`
    resume: a resumed subagent keeps its effort, so it cannot escalate. The escalation `step` is 1
@@ -441,7 +441,7 @@ The ruling-needed recipe runs four seats, in order, each scoped to one amendment
    post-merge steps (Step 7a) with the rest of the item's budget.
 4. **Original reviewer, by name**, scoped to `git diff <prevReviewedSha>..HEAD -- <owned files>`
    plus the blocking findings, as "Re-review after fixes" below describes. A mechanical fix keeps this
-   re-review too: it reads only that diff against the cited ids.
+   re-review too: it reads only that diff, against the cited ids and any related fix the seat reports.
 
 **Late carry-ins and orchestrator-originated fixes.** A carry-in that arrives after planning, or a
 fix the orchestrator originates, is applied through an amendment: seat `planner-a<n>` with the
@@ -454,10 +454,11 @@ applies orchestrator text verbatim only for a mechanical edit: a path, an id or 
 pre-launch late carry-in on an item with no planner stage (the `lateCarryIns` of SKILL.md Step 3)
 keeps its orchestrator disposition line, which states the obligation and source only.
 
-A sibling hit found after the amendment is written goes through a planner amendment (`reseat
---cause carry-in`) or a follow-up item; it is never added to a fix seat's brief. A mechanical or
-observation fix seat returns any other occurrence of the claim it fixed as `file:line`, and the
-orchestrator gives each one an owner before the next dispatch.
+A sibling hit found after the amendment is written: a fix seat fixes a related bug in files it owns
+and reports it. It returns as `file:line` a hit in a file it does not own, or one that changes scope,
+a test oracle or a design decision, and each gets an owner before the next dispatch. A hit the
+orchestrator finds still goes through a planner amendment (`reseat --cause carry-in`) or a follow-up
+item.
 
 **Dispositions at child close.** Method: `methods/dispositions.md`.
 
@@ -528,7 +529,7 @@ output also carries `cycle`, `step`, `cause` and `ceilingReached` (true when the
 with the Agent `effort` parameter set to that `effort`. At the escalation ceiling the prompt also tells the seat to
 stop and report once the checks pass. The prompt is the base stage's prompt, with the base seat's VERIFY entries, under the `<seat>-a<n>`
 commit trailer, with no ENTRY block, the base seat's token file and END SEAT on a bound plan
-(`tokenFile` in the output), and a `FIX CYCLE A<n>` line. Its ruling clause follows the flags and the schema: with `--findings`, `work only findings <ids> in the item's review register`; with `--cause breach` and neither flag, `redo the <base seat> seat's work from the item's notes; this seat replaces one that breached`; with `--carry-in`, the carry-in form stated above; with neither, on a schema with an `amendments` note, `work only ruling A<n> in the item's amendments note and the blocking findings it cites`; otherwise `work only section "## Amendment A<n>" of the item's planning note and the blocking findings it cites`. The line then ends with a rewrite-in-full instruction for each of `implementation-notes` and `test-manifest` the base stage owns (replace superseded text, no per-cycle section, history only as a final `Amendments:` list; a base owning neither gets none), and with one sentence `<key> is limited to <n> characters; rewrite it in full within that limit.` for each note the line names (`amendments`, `implementation-notes`, `test-manifest`) that the base stage's `noteLimits` carries. A test-author base on an item with a
+(`tokenFile` in the output), and a `FIX CYCLE A<n>` line. Its ruling clause follows the flags and the schema. A writing seat on cause `review` or `test` gets the findings, ruling and section clauses below without `only`, and after the commit sentence `A related bug in your owned paths: fix it too and report it.`; a read-only seat, and any other cause, gets them as written. With `--findings`, `work only findings <ids> in the item's review register`; with `--cause breach` and neither flag, `redo the <base seat> seat's work from the item's notes; this seat replaces one that breached`; with `--carry-in`, the carry-in form stated above; with neither, on a schema with an `amendments` note, `work only ruling A<n> in the item's amendments note and the blocking findings it cites`; otherwise `work only section "## Amendment A<n>" of the item's planning note and the blocking findings it cites`. The line then ends with a rewrite-in-full instruction for each of `implementation-notes` and `test-manifest` the base stage owns (replace superseded text, no per-cycle section, history only as a final `Amendments:` list; a base owning neither gets none), and with one sentence `<key> is limited to <n> characters; rewrite it in full within that limit.` for each note the line names (`amendments`, `implementation-notes`, `test-manifest`) that the base stage's `noteLimits` carries. A test-author base on an item with a
 declarations stage needs declarations from the result or `--declarations <file>` (plain text;
 `none` or empty counts as absent), else the command exits 3 with `missingDeclaration:`. The output
 JSON carries a `result` copy with the seat appended to `items[].reseats`

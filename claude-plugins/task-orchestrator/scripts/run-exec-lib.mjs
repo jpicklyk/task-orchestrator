@@ -561,12 +561,15 @@ function renderReseatPrompt(core, plan, item, baseStage, seat, outs, carryIns, r
 
 /** The ruling clause of a fix-cycle line (findings, carry-ins, breach, amendments note or section) and the note keys it names. */
 function rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
+  // A writing seat on a review or test fix is not limited to the findings, ruling or section it is given.
+  const open = Boolean(baseStage.writes) && (cause === 'review' || cause === 'test')
+  const work = open ? 'work' : 'work only'
   const rulingsKey = purposeKey(item.notePurposes, 'fix-cycle-rulings')
   const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes(rulingsKey))
   const ownedRewrites = ['implementation-notes', 'test-manifest']
     .filter((k) => Array.isArray(baseStage.notes) && baseStage.notes.includes(k))
   if (findings) {
-    return { clause: `work only findings ${findings.join(', ')} in the item's review register.`, namedKeys: ownedRewrites }
+    return { clause: `${work} findings ${findings.join(', ')} in the item's review register.`, namedKeys: ownedRewrites, open }
   }
   if (carryIns) {
     const keyList = carryIns.join(', ')
@@ -591,20 +594,21 @@ function rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIn
     return { clause: `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`, namedKeys: ownedRewrites }
   }
   if (hasAmendmentsNote) {
-    return { clause: `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`, namedKeys: [rulingsKey, ...ownedRewrites] }
+    return { clause: `${work} ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`, namedKeys: [rulingsKey, ...ownedRewrites], open }
   }
-  return { clause: `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`, namedKeys: ownedRewrites }
+  return { clause: `${work} section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`, namedKeys: ownedRewrites, open }
 }
 
-/** The "FIX CYCLE A<n>: ..." line: the ruling clause, then the commit, note-rewrite and note-limit sentences. */
+/** The "FIX CYCLE A<n>: ..." line: the ruling clause, then the commit, related-bug, note-rewrite and note-limit sentences. */
 function fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
   const rewriteSentence = noteRewriteSentence(baseStage)
   // Only a writing seat commits; a read-only base gets the ruling clause alone.
   const commitSentence = baseStage.writes
     ? ' Commit your owned paths as soon as each fix is done (git commit --only -- <paths>) and revert only your own paths, never the whole tree.'
     : ''
-  const { clause, namedKeys } = rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
-  return `\nFIX CYCLE A${cycle}: ${clause}${commitSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
+  const { clause, namedKeys, open } = rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
+  const relatedSentence = open ? ' A related bug in your owned paths: fix it too and report it.' : ''
+  return `\nFIX CYCLE A${cycle}: ${clause}${commitSentence}${relatedSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
 }
 
 /** The escalation step, recorded effort and ceiling state of a reseat; throws when the base stage declares no effort. */
@@ -670,7 +674,7 @@ function upsertReseatRow(ledger, entry, seat, fields, opts) {
  * then a limit sentence for each key the line names that the base stage's noteLimits carries),
  * CEILING_STOP_LINE when an escalated cycle runs at the policy escalation ceiling, and the Method B
  * addendum on Method B plans. opts.findings (string[], cause review only) is the mechanical class: the
- * line's ruling clause becomes "work only findings <ids> in the item's review register", so no
+ * line's ruling clause becomes "work findings <ids> in the item's review register" ("work only" for a read-only base), so no
  * amending planner runs. The prompt's plan is a copy in which every project.verify entry that lists the base
  * seat also lists the fix seat, so the fix seat gets the base seat's VERIFY commands. With cause breach and neither
  * findings nor carry-ins, the ruling clause is "redo the <base> seat's work from the item's notes; this seat
