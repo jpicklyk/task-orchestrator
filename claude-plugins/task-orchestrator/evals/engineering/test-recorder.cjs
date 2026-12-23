@@ -30,11 +30,19 @@ function rootOf(from) {
 
 const same = (a, b) => realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase();
 
+/** A test file, or a script that names one: a wrapper that imports the tests with other settings is a test run too. */
+function runsTests(script) {
+  const testName = /\.(test|spec)\.[cm]?js\b/i;
+  return testName.test(script) || (/\.[cm]?js$/i.test(script) && !/[\\/]node_modules[\\/]/.test(script) && existsSync(script) && testName.test(readFileSync(script, 'utf8')));
+}
+
 function recordRun(log, work) {
+  const [, script = ''] = process.argv;
   const named = process.argv.slice(1).find((a) => existsSync(a));
   // `node --test` starts one child per file with NODE_TEST_CONTEXT set: the parent is the run
-  if (process.env.NODE_TEST_CONTEXT || !(process.execArgv.includes('--test') || /\.(test|spec)\.[cm]?js$/i.test(process.argv[1] ?? ''))) return;
-  const root = rootOf(named ? dirname(resolve(named)) : process.cwd());
+  if (process.env.NODE_TEST_CONTEXT || !(process.execArgv.includes('--test') || runsTests(script))) return;
+  const wrapper = !process.execArgv.includes('--test') && !/\.(test|spec)\./i.test(script);
+  const root = rootOf(named && !wrapper ? dirname(resolve(named)) : process.cwd());
   const id = randomUUID();
   const start = Date.now();
   appendFileSync(log, `${JSON.stringify({ id, copy: !same(root, work), state: sourceState(root), work: sourceState(work), start })}\n`);

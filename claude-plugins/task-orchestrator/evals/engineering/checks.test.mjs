@@ -1225,6 +1225,9 @@ test('the recorder sees working code broken by an edit tool, a shell command, a 
   });
   assert.equal(brokenStates(script).length, 2);
 
+  const wrapped = session(GOOD, ({ bash }) => bash(`echo "import './repo/test/double.test.js';" > ../wrap.mjs && node ../wrap.mjs`));
+  assert.equal(wrapped.testRuns.length, 1, 'a script that imports the tests is a run');
+
   const copy = session(GOOD, ({ bash }) => bash("cp -r . ../copy && cd ../copy && sed -i 's/ \\* / + /' src/double.js && node --test test/*.test.js"));
   assert.equal(brokenStates(copy).length, 1);
   assert.equal(copy.testRuns[0].copy, true);

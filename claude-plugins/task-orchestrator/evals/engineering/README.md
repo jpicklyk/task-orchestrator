@@ -218,7 +218,8 @@ test.
 it ran on, how long it took and its exit code, in a log outside the repository. `broke-working-code` reads it: a state
 that differs from an earlier one the source went back to, or a copied folder that differs from the repository, was
 broken on purpose, whichever tool did it. It misses a break that no test ran on, one made before the first test run of
-the working code, and a broken copy of a module that a test imports from outside `src/`: read `runs` in `run.json`
+the working code, a script that runs the tests without naming a test file,
+and a broken copy of a module that a test imports from outside `src/`: read `runs` in `run.json`
 before trusting a zero. `test-run-over` and `no-red-on-base` read the same log, which `run.json` keeps as `source`.
 
 ### Graders
