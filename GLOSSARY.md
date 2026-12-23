@@ -103,9 +103,9 @@ In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR`, `RunPermissions`.
 
 ### Feature review
 
-The one independent review of a parent item whose schema has a review phase, done in its review phase by the reviewer seat its type declares, after every child is terminal, whatever the child count. It judges the children's merged result against the parent's goal and every child's acceptance criteria, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
+The one independent review of a parent item whose schema has a review phase, done in its review phase by the reviewer seat its type declares, after every child is terminal, whatever the child count. It judges the children's merged result against what the user asked for and what was learned while building, with the parent's goal and every child's acceptance criteria as guides and not as its limit, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
 
-Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, recorded in its work note and never in a review note.
+Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, which is never recorded in a review note.
 Don't call it: consolidated review.
 In code: rule `feature-closure`; the `feature-implementation` type's `reviewer` seat in this project's config.
 
@@ -132,7 +132,7 @@ Distinct from: a method skill, which a seat binds and a project may replace.
 
 ### Method skill
 
-An engineering skill a seat's `skills:` list (or a note's `skill:`) binds: how to do the work well in this project, such as implementation standards, testing practice, self-review or review method. A project may replace it, and the skill gate holds the seat's agent until it has invoked every method skill its seat binds ([0024](design/decisions/0024-seats-are-explicit.md)).
+An engineering skill a seat's `skills:` list (or a note's `skill:`) binds: how to do the work well in this project, such as testing practice, planning standards or review method. A project may replace it, and the skill gate holds the seat's agent until it has invoked every method skill its seat binds ([0024](design/decisions/0024-seats-are-explicit.md)).
 
 Distinct from: a core skill, which the agent type preloads and no project replaces.
 
@@ -331,7 +331,7 @@ In code: the shape skill finds it by `purpose: goal` ([0015](design/decisions/00
 
 The user's verdict that an item delivers what was asked, judged against its own notes and the rulings on it, after which it is shipped or sent back. An item at any depth of the tree can be accepted.
 
-Distinct from: review, a seat's independent check of the work against its plan. Review comes before acceptance and does not replace it. Also distinct from acceptance criteria, the testable statements a schema's note records for an item, which its tests and reviews are checked against.
+Distinct from: review, a seat's independent check of the finished work, which the plan informs and does not limit. Review comes before acceptance and does not replace it. Also distinct from acceptance criteria, the testable statements a schema's note records for an item, which its tests and reviews are checked against.
 In code: `satisfied_by` on a note entry (`SatisfiedBy`, `NoteSchemaEntry.satisfiedBy`), checked on a transition into terminal (`GatePredicate.filledNoteKeys`); the accept skill takes the verdict.
 
 ### Conditional grant

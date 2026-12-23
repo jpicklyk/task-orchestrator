@@ -50,7 +50,7 @@ const MAX_TURNS = 40;
 const SNAPSHOT_TIMEOUT_MS = 20 * 60 * 1000;
 const SNAPSHOT_MAX_TURNS = 60;
 // Scenario families: the `skill` field of a scenario and the prefix of its id, one per skill of a skill plugin.
-const SKILLS = ['designing-modules', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation', 'implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
+const SKILLS = ['designing-modules', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 const pluginOfSkill = (name) => SKILL_PLUGINS.find((root) => existsSync(join(root, 'skills', name, 'SKILL.md')));
 const KINDS = ['build', 'review', 'audit', 'plan', 'write'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];

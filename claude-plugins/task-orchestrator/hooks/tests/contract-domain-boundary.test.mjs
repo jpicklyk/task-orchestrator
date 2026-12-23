@@ -385,7 +385,7 @@ test('S16: the only plugin skill sharing a name with a host skill, project skill
 });
 
 test('S17: a plugin engineering skill and its references are scanned like any other plugin file', () => {
-  const ENGINEERING = ['planning-standards', 'implementation-standards', 'review-method', 'test-authoring'];
+  const ENGINEERING = ['planning-standards', 'writing-documentation', 'review-method', 'test-authoring'];
   const text = ['/simplify', '`spec-quality` skill', '/deploy_to_docker', 'this repo', ''].join('\n');
   const files = {};
   for (const n of ENGINEERING) {
@@ -422,9 +422,9 @@ test('S18: gitignored files are not scanned, tracked files under an ignored-look
 
 // ---- S19-S22: the engineering plugin ----------------------------------------------------
 
-// Names that are also Task Orchestrator words (the concepts self-review and feature review, the test-authoring dispatch
+// Names that are also Task Orchestrator words (the concept feature review, the test-authoring dispatch
 // class), so core text may say them bare. Qualified, or in skill form, they are still skill names.
-const ALSO_CONCEPTS = ['self-review', 'feature-review', 'test-authoring'];
+const ALSO_CONCEPTS = ['feature-review', 'test-authoring'];
 // Where core text may name an engineering skill: the config recommendations, and dev tooling that is not shipped text.
 const MAY_NAME = ['skills/manage-schemas/', 'evals/engineering/', 'evals/manage-schemas/'];
 
@@ -448,11 +448,11 @@ test('S20: core mechanics text names no engineering skill', () => {
 
 test('S21: the naming check flags a skill name in core text and excuses the config recommendations', () => {
   const lines = [
-    'invoke task-orchestrator-engineering:self-review first',
+    'invoke task-orchestrator-engineering:feature-review first',
     ['invoke task-orchestrator', 'review-method first'].join(':'),
-    'follow implementation-standards here',
-    'the self-review skill',
-    'the implementer self-reviews; self-review is its own check',
+    'follow planning-standards here',
+    'the feature-review skill',
+    'the parent gets one feature-review; its reviewer does it',
   ];
   const root = fixtureRoot({
     'skills/x/SKILL.md': lines.join('\n'),

@@ -1,6 +1,6 @@
 ---
 name: designing-modules
-description: "Module boundaries, dependencies and state in code. Use when planning a change that adds a module, class, package, interface or pattern, restructures code or touches a widely used surface, and when assessing the design of existing code."
+description: "Module boundaries, dependencies and state in code. Load when asked to assess or choose the design of existing or planned code, or when your assignment names it; building a planned change does not call for it by itself."
 user-invocable: false
 ---
 

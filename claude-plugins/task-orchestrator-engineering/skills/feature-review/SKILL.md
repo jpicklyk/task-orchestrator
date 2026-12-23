@@ -6,57 +6,12 @@ user-invocable: false
 
 # Feature Review
 
-You review the merged result of a feature's stories, once, as a whole. A story that was built,
-tested and self-reviewed by its builder, with no independent check of its own, gets its first
-independent check here. `task-orchestrator-engineering:review-method` says how to judge a change and how to
-write findings and verdicts; this skill says what to check at feature level, in this order.
+You review the merged result of a feature's stories, once, as a whole. `task-orchestrator-engineering:review-method` says how to write findings and the verdict; this skill says what to check at feature level.
 
-## 1. The goal
-
-Read the feature's goal and its breakdown into stories. Judge whether the merged diff, taken
-together, delivers that goal: every story can meet its criteria while the feature still misses
-its goal. Anything the diff does that no story was cut for is off scope, and a finding.
-
-## 2. Every story against its criteria
-
-For each story, read its acceptance criteria and its builder's record.
-
-- **Every criterion has a test.** Open the mapped test and confirm it exercises the criterion and
-  would fail without the change. A criterion with no test, or one marked not tested, is a finding
-  unless its stated reason holds.
-- **Read the tests, not the map.** Read the bodies of at least two mapped tests per story; a
-  mapping alone proves nothing.
-- **Judge the self-review.** Read the builder's self-review against the diff: a depth that does
-  not fit the size of the change, or a claim the diff contradicts, is a finding.
-- **A story with its own review.** Read its verdict and how its findings were settled, and do not
-  review it again; check only how it fits with the rest.
-
-## 3. Coherence across the stories
-
-This is what no story-level check can see, and where the defects that survive every story's own
-check are found.
-
-- **Interfaces.** Where one story produces what another consumes (a type, a field, a record shape,
-  a return form), both sides agree on names, nullability, ordering and errors.
-- **Later changes.** A later story or fix that edits an earlier story's files has not broken what
-  the earlier story's tests and criteria promised: re-read the earlier criteria against the final
-  code.
-- **Shared files.** A file several stories edited reads as one design, not as stacked patches.
-- **Running behaviour.** A change whose effect shows only in a running system was exercised
-  running, or the record says why not and what is still owed.
-- **Records.** A design document, decision record, glossary entry, guidance text or user document
-  that the change makes untrue is amended in the same change or named as owed.
-
-## 4. Large features: read in lanes
-
-When the merged diff is too large to hold at once, split the reading into lanes: by layer or
-component, or one lane per group of stories that share files. Review each lane in full, then do
-section 3 across the lanes. Never sample: every changed file is read in some lane. When more than
-one reviewer reads the lanes, one of them owns section 3 and the verdict.
-
-## 5. Where findings go
-
-A finding inside a story that had no independent review of its own is recorded on the feature,
-naming the story and the criterion it concerns. A story with its own review keeps its findings on
-the story; the feature review records only how it fits with the rest. Where the project or your
-task gives that record a shape, use it.
+- **What was asked, and what was learned.** Judge the finished work against the user's own request and what came to light while it was built. The plan, the goal note and the criteria are one reading of that: use them, but do not let them limit the review. Work that follows a wrong plan is a finding; a sound departure from the plan is not. When the request is nowhere in the record, say so.
+- **The goal.** Every story can meet its criteria while the feature still misses its goal. Anything the diff does that nobody asked for and nothing learned explains is a finding.
+- **Every story against its criteria.** A story checked only by its builder gets its first independent check here. Read the test behind each criterion, not the builder's map of them: one that would pass without the change is a finding. A story with its own review is not reviewed again; check only how it fits with the rest.
+- **Fit between the stories.** What one produces and another consumes agrees on names, absent values, ordering and errors. A later story has not broken what an earlier one promised.
+- **Records.** A document, decision record, glossary entry or guidance text the change makes untrue is amended with it or named as owed. Behaviour that shows only in a running system was seen running, or the record says what is owed.
+- **A diff too large to hold at once** is read in lanes, by component or by stories that share files. Every changed file is read in some lane, and one reader owns the fit between them and the verdict.
+- **Where findings go.** On the feature, naming the story and the criterion; a story with its own review keeps its own.

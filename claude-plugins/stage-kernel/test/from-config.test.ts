@@ -50,7 +50,7 @@ describe('a project\'s config', () => {
     expect(plan.availableTraits.map((t: any) => t.name)).toContain('needs-security-review');
     run(note('orch', 'acceptance-criteria'));
     const work = run(enter).result as any;
-    expect(work.skills).toContain('task-orchestrator-engineering:implementation-standards');
+    expect(work.skills).toContain('task-orchestrator-engineering:test-authoring');
     expect(work.rules.find((r: any) => r.name === 'zero-warnings').text.length).toBeGreaterThan(20);
   });
 

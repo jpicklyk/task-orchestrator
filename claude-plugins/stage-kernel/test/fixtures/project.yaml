@@ -5,7 +5,7 @@ work_item_schemas:
     # A story is built and reviewed on its own.
     default_traits: []
     seats:
-      - { name: implementer, phase: work, skills: [task-orchestrator-engineering:implementation-standards, house-style], rules: [closure-notes, zero-warnings] }
+      - { name: implementer, phase: work, skills: [task-orchestrator-engineering:test-authoring, house-style], rules: [closure-notes, zero-warnings] }
     notes:
       - { key: acceptance-criteria, role: queue, required: true, seat: orchestrator, maxLength: 3000, description: What done means, guidance: "Number each criterion as AC n." }
       - { key: implementation-notes, role: work, required: true, seat: implementer, description: What the diff does not show }

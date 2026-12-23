@@ -1,6 +1,6 @@
 ---
 name: test-authoring
-description: "Writing tests from the specification, not the implementation. Use when writing tests from a specification, deriving test scenarios and oracles, or proving a regression test fails before its fix."
+description: "Method for a test author who works from the specification without seeing the implementation. Load only when your assignment, the seat's skill list, a project rule or the user names it; testing your own change does not call for it."
 user-invocable: false
 ---
 

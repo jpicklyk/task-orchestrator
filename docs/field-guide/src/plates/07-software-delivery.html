@@ -48,10 +48,10 @@
       <tr><td></td><td>review</td><td><code>review-checklist</code></td><td>reviewer</td><td>The findings register, ending in a verdict.</td></tr>
       <tr><td></td><td>review</td><td><code>acceptance</code></td><td>your decision</td><td>Filled only by your answered acceptance decision. Writing a body does not fill it.</td></tr>
       <tr><td>story</td><td>queue</td><td><code>acceptance-criteria</code></td><td>orchestrator, with you</td><td>One line per criterion, <code>AC n: ...</code>, each something a test or a named command can show.</td></tr>
-      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>Which test covers which criterion, the self-review, and the command that was green at a commit.</td></tr>
+      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>Which test covers which criterion, and the command that was green at a commit.</td></tr>
       <tr><td></td><td>work</td><td><code>session-tracking</code></td><td>orchestrator</td><td>The closure record.</td></tr>
       <tr><td>bug</td><td>queue</td><td><code>diagnosis</code></td><td>orchestrator</td><td>Reproduction, root cause, fix approach, and the test file that gets the failing test.</td></tr>
-      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>The failing test seen before the fix, the self-review, and what the diff does not show.</td></tr>
+      <tr><td></td><td>work</td><td><code>implementation-notes</code></td><td>implementer</td><td>The failing test seen before the fix, and what the diff does not show.</td></tr>
       <tr><td></td><td>work</td><td><code>session-tracking</code></td><td>orchestrator</td><td>The closure record.</td></tr>
     </tbody>
   </table></div>
@@ -75,7 +75,7 @@
   </div>
   <h3>How the review works</h3>
   <ul>
-    <li><strong>One review, of the whole.</strong> It starts after every story is done and judges the merged result against the feature&rsquo;s goal and every story&rsquo;s acceptance criteria. The stories have no review of their own; each implementer self-reviews instead and records it in its notes.</li>
+    <li><strong>One review, of the whole.</strong> It starts after every story is done and judges the merged result against what you asked for and what was learned while building. The goal and the stories&rsquo; criteria guide it but do not limit it. The stories have no review of their own; each implementer checks its own work instead.</li>
     <li><strong>A separate reviewer.</strong> The reviewer is another agent, declared as a seat (<code>opus</code> at <code>medium</code> effort in the template), bound to the rules <code>review-scoping</code>, <code>review-cited-claims</code> and <code>seat-conduct</code>.</li>
     <li><strong>A register, then a verdict.</strong> One line per finding, <code>B1:</code> for a blocking finding and <code>O1:</code> for an observation, ending in exactly one of <code>Verdict: Pass</code>, <code>Verdict: Pass with observations</code> or <code>Verdict: Fail</code>.</li>
     <li><strong>Every finding is settled.</strong> The orchestrator writes one line per finding in <code>orchestrator-confirmation</code>, ending <code>N of N disposed</code>. A blocking finding counts only as fixed. The original reviewer re-checks the fixes.</li>
@@ -102,7 +102,7 @@
   claude-code:
     steering: workflow
     plan_approval: dispatch
-    template: {name: software-delivery, version: 2, variant: engineering-skills}
+    template: {name: software-delivery, version: 3, variant: engineering-skills}
 
 decision_classes:
   acceptance:
@@ -142,7 +142,7 @@ work_item_schemas:
         enters: true
         model: sonnet
         effort: medium
-        skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review]
+        skills: []
         rules: [closure-notes, commit-message, seat-conduct]
     notes:
       - {key: acceptance-criteria,  role: queue, required: true, seat: orchestrator}
@@ -181,7 +181,7 @@ work_item_schemas:
     <li><strong>You agree.</strong> Say <code>yes</code>, or change the stories first. The plan is stored as a document, then the feature, stories, edges and queue notes are written in one call. You get the items with their ids, what can start and what waits.</li>
     <li><strong>You ask for it to be built.</strong>
       <div class="say">Build it.</div>
-      <span>With <code>plan_approval: dispatch</code>, approving a plan in plan mode does this for you. Each story is handed to an implementer. The implementer fills <code>implementation-notes</code>: one <code>AC n -&gt; test</code> line per criterion, a self-review line, and a <code>Verified:</code> line with the command and the commit. The orchestrator writes each <code>session-tracking</code>.</span></li>
+      <span>With <code>plan_approval: dispatch</code>, approving a plan in plan mode does this for you. Each story is handed to an implementer. The implementer fills <code>implementation-notes</code>: one <code>AC n -&gt; test</code> line per criterion and a <code>Verified:</code> line with the command and the commit. The orchestrator writes each <code>session-tracking</code>.</span></li>
     <li><strong>A question reaches you.</strong> If a story hits a choice it should not make alone, it raises a decision and the story waits. Ask <span class="say">what needs me?</span> to see the open ones, and answer. See <a href="decisions-and-runs.html">decisions and runs</a>.</li>
     <li><strong>The review.</strong> When the last story is done, the feature enters review. The reviewer writes its register and verdict; the orchestrator settles every finding. On <code>Fail</code>, the fixes go back to an implementer and the original reviewer checks them.</li>
     <li><strong>You accept it.</strong>
@@ -197,7 +197,7 @@ work_item_schemas:
       <div class="say">Fix this: the date filter drops the last day of the range.</div>
       <span>For several at once, list them in one message (&ldquo;fix these three bugs: ...&rdquo;) and each becomes a <code>bug</code> item. A single change your session will make itself is better filed as a <code>default</code> item, which has no seats or queue note.</span></li>
     <li><strong>It is diagnosed.</strong> The orchestrator writes <code>diagnosis</code> before the work starts: the reproduction steps, the root cause, the fix approach and which test file gets the failing test. Read it; it is the plan.</li>
-    <li><strong>The test fails first.</strong> The implementer writes the test, runs it, and opens <code>implementation-notes</code> with <code>Red-first: &lt;command&gt; red at &lt;sha&gt;, &lt;the failing test&gt;</code>. Then it fixes the bug and adds a <code>Self-review:</code> line, and anything the diff does not show: where the fix departs from the diagnosis, decisions left open, work not done.</li>
+    <li><strong>The test fails first.</strong> The implementer writes the test, runs it, and opens <code>implementation-notes</code> with <code>Red-first: &lt;command&gt; red at &lt;sha&gt;, &lt;the failing test&gt;</code>. Then it fixes the bug and adds anything the diff does not show: where the fix departs from the diagnosis, decisions left open, work not done.</li>
     <li><strong>It closes.</strong> A bug has no review phase and no acceptance gate, so it is done when its notes are filled and the orchestrator has written the closure record. You may still ask <span class="say">is this done?</span> to see the card.</li>
   </ol>
 </section>

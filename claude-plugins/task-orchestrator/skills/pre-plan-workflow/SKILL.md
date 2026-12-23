@@ -48,7 +48,7 @@ Use the result to inform the plan. Each planned task should:
 
 ## Step 3: Plan with MCP awareness
 
-Structure the plan knowing it will be materialized after approval. When the plan will have child items, invoke the `task-orchestrator:breakdown` skill and plan the child items and their edges by it. A skill bound to the parent type's notes (Step 2) applies on top, in note order.
+Structure the plan knowing it will be materialized after approval. Open it with every assumption that changes what the users get: the reading you planned on, the other one, and a small example where the two differ. When the plan will have child items, invoke the `task-orchestrator:breakdown` skill and plan the child items and their edges by it. A skill bound to the parent type's notes (Step 2) applies on top, in note order.
 
 ## Continue with plan mode
 

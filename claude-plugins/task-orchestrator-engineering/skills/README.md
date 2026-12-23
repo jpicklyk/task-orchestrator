@@ -9,8 +9,6 @@ Generic engineering method a seat or note binds; a project may replace it. Model
 - `planning-standards`
 - `decomposing-work`
 - `designing-modules`
-- `implementation-standards`
-- `self-review`
 - `test-authoring`
 - `review-method`
 - `feature-review`

@@ -122,11 +122,11 @@ work_item_schemas:
     seats:                                 # 0025: one seat builds, tests and self-reviews
       - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer,
           model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review],   # repo-architecture is project's
+          skills: [repo-architecture],   # repo-architecture is project's
           rules: [closure-notes, commit-message, seat-conduct] }
     notes:
       - { key: acceptance-criteria, role: queue, required: true, seat: orchestrator }   # written at breakdown
-      - { key: implementation-notes, role: work, required: true, seat: implementer }   # Tests:, Self-review:, Verified:
+      - { key: implementation-notes, role: work, required: true, seat: implementer }   # Tests:, Verified:
 
 traits:
   task-review:                             # opt-in: a reviewer before a dependent task builds
