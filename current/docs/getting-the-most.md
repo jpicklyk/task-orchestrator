@@ -57,7 +57,8 @@ mark those items.
 
 Write down what the model cannot know: your conventions, your commands, your domain and the traps in your codebase.
 Leave out general advice on how to write code or tests. It takes time and tokens on every run, and in our own trials
-implementers did as well without it. We have not tested removing planning or review guidance.
+implementers did about as well without it. That result is about implementers, not about planning or review
+guidance.
 
 ## Keep the independent review, and do not limit it to the plan
 
