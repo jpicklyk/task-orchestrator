@@ -125,7 +125,7 @@ work_item_schemas:
         required: true
         seat: orchestrator
         description: "The story's acceptance criteria."
-        guidance: "One numbered line per criterion, `AC n: <criterion>`, each an observable result that a test or a named command can show."
+        guidance: "One numbered line per criterion, `AC n: <criterion>`, each an observable result that a test or a named command can show. Cite a requirement the request already states by its id or place instead of restating it, and write a criterion only for what it leaves open. Add no behaviour nobody asked for, and leave how it is tested to the builder."
       - key: implementation-notes
         role: work
         required: true
