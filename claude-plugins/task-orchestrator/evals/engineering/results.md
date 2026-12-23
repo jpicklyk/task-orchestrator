@@ -284,8 +284,7 @@ has no earlier row for those two scenarios.
 
 **Deliberate breaks, 2026-12-23.** `self-review-4-new-rules` was added to measure one habit: a builder that breaks its own
 working code to watch its tests fail. Rows run on the wording that asked for it, then on the wording that keeps a failing
-test for bug fixes only. The
-`self-review-4` rows load the two skills a builder loads, except the two baseline rows; every other row loads the skill it
+test for bug fixes only. The `self-review-4` rows load the two skills a builder loads, except the two baseline rows; every other row loads the skill it
 is named for.
 
 | `self-review-4` | Runs graded | Breaks per run | Longest test run | Time per run | Hidden faults missed |
@@ -304,12 +303,12 @@ is named for.
 - `implementation-standards-2` and `self-review-3` on Opus fail the same way before and after.
 - **A side effect: Sonnet stops early more often.** In `test-authoring-3` a run now ends its turn on "I'm now writing up the
   coverage account" and never writes it: 5 of 11 runs after, 0 of 10 before. The tests themselves are there and pass. The
-  old text led to more runs of the tests, and a session that goes green on its first run stops there. A sentence that made
+  likely reason: the old text led to a dozen or more runs of the tests, and now one green run is often the last step. A sentence that made
   the account part of finishing was tried ("account wording" rows) and taken out: 3 of 10 runs still stopped. A seat that must
   fill a note with the account cannot end this way unnoticed. One `implementation-standards-3` run on the first draft ended
   the same way, and none of the `self-review-4` runs did.
 - The one `test-authoring-2` miss in the "account wording" rows is a refused `tar` command, which the run reported.
-- The last rows ("review fixes") are one more run per case after the review changed two sentences: 0 breaks again.
+- The "review fixes" rows are one more run per case after the review changed two sentences: 0 breaks again.
 - `implementation-standards-3` now also needs a test seen failing on the unfixed code, and it was in every run.
 
 | date | sha | model | scenario | mode | result | failure observed | artifacts |
