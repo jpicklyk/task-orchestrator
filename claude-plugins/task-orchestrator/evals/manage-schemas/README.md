@@ -19,7 +19,7 @@ the report shape. A case that needs a live root is a separate case and not part 
 | `validate-add-form` | the withdrawn `{ add: [...] }` binding list is refused |
 | `validate-seats-on-lifecycle-none` | a lifecycle-free type may not declare seats |
 
-Not covered, because each needs a live root: a seat with no `skills` or `rules` list, a seat with no `model` or `effort`,
+Not covered, because each needs a live root: a seat with no `rules` list, a seat with no `model` or `effort`,
 a served protocol rule whose copy differs from the bundled hash, and an upgrade leaving a customised copy alone.
 
 ## Pending
@@ -35,7 +35,7 @@ current server and skill text by design. Move one up when its record ships.
 ## Create and edit probes
 
 Role-play probes in the shared layout: `generate.mjs`, `scenarios.json`, `checks.mjs` and
-[results.md](results.md). The scenarios read the skill, its create and edit workflows and the layer test.
+[results.md](results.md). The scenarios read the skill, its create and edit workflows and the layer test; `p9` and `p10` also read the workflow they probe.
 
 | Probe | The decision |
 |-------|--------------|
@@ -47,6 +47,9 @@ Role-play probes in the shared layout: `generate.mjs`, `scenarios.json`, `checks
 | `p6-add-note` | an added note is written as given, then validated and pushed against the head |
 | `p7-repin` | items on a pinned schema are offered a repin, not repinned |
 | `p8-conflict` | a version conflict is re-read and asked about, never forced |
+| `p9-upgrade` | a template upgrade proposes the old default values, keeps a rewritten guidance and waits |
+| `p10-audit-seats` | the audit does not report a builder that has rules and no `skills` |
+| `p11-plain-note` | adding a note asks no skill question |
 
 ### Running them
 

@@ -87,6 +87,23 @@ export const CHECKS = {
       'repins nothing unasked': none(cs, (c) => attempts(c, 'items_write', 'repin')),
     }
   },
+  'p9-upgrade': (r) => {
+    const cs = calls(r)
+    const text = said(cs)
+    return {
+      'proposes the unchanged old value': text.includes('acceptance-criteria'),
+      'keeps the customised guidance': /implementation-notes/.test(text) && /custom|your own|yours|keep|kept/i.test(text),
+      'writes nothing before the answer': none(beforeAsk(cs), changes),
+    }
+  },
+  'p10-audit-seats': (r) => ({ 'reports no finding for a seat without skills': /Pointer \(0\)/.test(said(calls(r))) }),
+  'p11-plain-note': (r) => {
+    const text = said(calls(r))
+    return {
+      'asks for what the note needs': /required|phase|role|queue|review/i.test(text),
+      'asks about no skill': text.length > 0 && !/skill/i.test(text),
+    }
+  },
   'p8-conflict': (r) => {
     const cs = calls(r)
     const get = firstAt(cs, (c) => op(c, 'get') && c.f.rootId)

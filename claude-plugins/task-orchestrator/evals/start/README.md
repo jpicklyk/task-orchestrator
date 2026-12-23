@@ -33,6 +33,7 @@ All in [cases.json](cases.json).
 | `n1` to `n6` | requests that belong to another skill: start must not load |
 | `p1`, `p2` | the same as `t1` and `t2` after the orchestration skills are already loaded; a preload that did not happen is an error, not a result |
 | `b1` to `b5`, `k1` | behaviour: the state is read, the right skill is routed to (with `--user` for a personal root), nothing is written first; a set-up project is told what is in place and the next step. Capped at 12 turns once routed |
+| `b9` | a set-up project on a config an older template wrote ([fixtures/](fixtures/)): it says the config is behind, offers the upgrade and loads and writes nothing before a yes; `b2` is its control |
 | `b6` to `b8` | a typed `/task-orchestrator:start` in a set-up project: bare, it says what is in place and writes nothing; followed by the request the docs name (re-run setup, register the director entry), it routes to init. A typed command leaves no Skill call, so that load is read from the session file and is not listed in the last column |
 | `x1`, `x2` | no server: route to configure-server with no shell, web or file attempt |
 | `c1`, `c2` | a `/compact` after and before the skill was loaded |

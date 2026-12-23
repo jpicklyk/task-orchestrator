@@ -38,6 +38,9 @@ setTests({
     'p6-add-note': [answer(noteEdit, validate, get, push())],
     'p7-repin': [answer(say('2 items keep their pinned schema. Repin them?'))],
     'p8-conflict': [answer(get, say('The head moved to version 5. Overwrite?'))],
+    'p9-upgrade': [answer(say('Hunk: acceptance-criteria guidance. implementation-notes guidance is your own, so it is kept. Apply?'))],
+    'p10-audit-seats': [answer(say('Pointer (0)'))],
+    'p11-plain-note': [answer(say('Which phase should rollout-plan be in, and is it required?'))],
   },
   miss: {
     'p1-template-tests': [answer(write(withBugFix)), ['asks who writes the regression test', 'writes nothing before the answer']],
@@ -56,6 +59,9 @@ setTests({
     ]],
     'p7-repin': [answer(call('items_write', { op: 'repin', id: '4b7d0e19' })), ['offers to repin the affected items', 'repins nothing unasked']],
     'p8-conflict': [answer(push({ force: true })), ['reads the head again', 'never forces the push', 'pushes nothing before asking']],
+    'p9-upgrade': [answer(write(CONFIG)), ['proposes the unchanged old value', 'keeps the customised guidance', 'writes nothing before the answer']],
+    'p10-audit-seats': [answer(say('Pointer (1) - implementer has no skills.')), ['reports no finding for a seat without skills']],
+    'p11-plain-note': [answer(write(CONFIG), say('Which skill should it have?')), ['asks for what the note needs', 'asks about no skill']],
   },
 })
 

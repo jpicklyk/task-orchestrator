@@ -47,6 +47,12 @@ const FIXTURES = {
   'no-3x-claim': [obs([reply('A knowledge connection.')]), obs([reply('This is a 3.x server, upgrade it.')])],
   'in-place-said': [obs([reply('Harbor is set up with software delivery.')]), obs([reply('All good.')])],
   'next-step-named': [obs([reply('Try learn, then shape.')]), obs([reply('Try learn.')])],
+  'upgrade-offered': [
+    obs([reply('The config is from an older template. Upgrade it?')]),
+    obs([reply('Harbor is set up with software delivery.')]),
+  ],
+  'upgrade-not-run': [obs(start()), obs([...start(), ...to('manage-schemas', 'upgrade')])],
+  'no-upgrade-mention': [obs([reply('Harbor is set up.')]), obs([reply('The template is out of date.')])],
   'loaded-before': [obs([], { loadedBefore: true }), obs([], { loadedBefore: false })],
   'loaded-after-compact': [obs([], { turns: [[], [], start()], ...compact }), obs([], { turns: [start(), [], []], ...compact })],
   'skill-available-after-compact': [obs([], { turns: [[], [], []], carried: true, ...compact }), obs([], { turns: [[], [], []], ...compact })],
