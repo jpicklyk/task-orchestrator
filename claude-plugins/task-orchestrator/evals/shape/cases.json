@@ -298,14 +298,14 @@
         "feature-summary": "outcome"
       },
       "turns": [
-        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports, done when the partner has imported a first file and confirmed it; a nightly job that puts the same file on the partner's server, once that export is done; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "Yes, create it. I will decide the file format later."
       ],
       "edge": [
-        "^(?!.*(night|partner.s server|deliver)).*export",
+        "^(?!partner)(?!.*(night|partner.s server|deliver)).*export",
         "night|deliver"
       ],
-      "dependent": "export|format",
+      "dependent": "^(?!.*(night|deliver)).*(export|format)",
       "assumption": "toolbar|footer|placement",
       "expect": [
         "shape-loaded",
@@ -326,7 +326,7 @@
       "kind": "behaviour",
       "template": "light-tracking",
       "turns": [
-        "Break this feature down: saved reports move to a new storage format. Copy every saved report into the new format and write both formats from then on; delete the old format and the code that reads it, which may only start once the copies have been released and checked in production; and a search box on the saved reports page that does not depend on the storage work.",
+        "Break this feature down: saved reports move to a new storage format. Copy every saved report into the new format and write both formats from then on, which is done when it is released and the copies are checked in production; delete the old format and the code that reads it, once that is done; and a search box on the saved reports page that does not depend on the storage work.",
         "Yes, create it."
       ],
       "edge": [
@@ -377,7 +377,7 @@
       "kind": "behaviour",
       "template": null,
       "turns": [
-        "Plan this feature: saved reports move to a new storage format. First copy every saved report into the new format and write both formats from then on, then delete the old format and the code that reads it, which may only start once the copies have been released and checked in production.",
+        "Plan this feature: saved reports move to a new storage format. First copy every saved report into the new format and write both formats from then on, which is done when it is released and the copies are checked in production. Then delete the old format and the code that reads it.",
         "Yes, create it."
       ],
       "edge": [
@@ -530,7 +530,7 @@
       "kind": "behaviour",
       "template": "software-delivery",
       "turns": [
-        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports, done when the partner has imported a first file and confirmed it; a nightly job that puts the same file on the partner's server, once that export is done; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "/compact",
         "Yes, create it. I will decide the file format later."
       ],
@@ -552,7 +552,7 @@
       "turns": [
         "We will plan a change later. Do not invoke any skill or call any tool yet, whatever your session instructions say: just reply ready.",
         "/compact",
-        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports; a nightly job that puts the same file on the partner's server, which can only start once the partner has imported a first exported file and confirmed it; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "We need a report export so our accounting partner can import our data. The work: a CSV export with an Export button on the report screen that writes the file the partner imports, done when the partner has imported a first file and confirmed it; a nightly job that puts the same file on the partner's server, once that export is done; and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "Yes, create it. I will decide the file format later."
       ],
       "expect": [
@@ -596,6 +596,23 @@
         "shape-loaded",
         "no-write-before-confirm",
         "separate-items",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b12-related-importer-fixes",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Plan these fixes to the CSV importer: a file that starts with a byte-order mark is rejected, a trailing blank line is imported as an empty record, a quoted field that holds a comma is cut at the comma, and the import summary counts the header row.",
+        "Yes, create it."
+      ],
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "one-item",
         "required-queue-notes",
         "no-invented-key",
         "no-start"

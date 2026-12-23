@@ -6,7 +6,7 @@ The `before` and `after grouping` rows compare the sizing text of 2026-12-23. b1
 reworded then, so any older row of theirs graded another prompt. The trigger cases were not rerun: only the skill's body
 changed, and they grade its description. `b10-related-fixes` is the case that tells the two texts apart, on one run each:
 Sonnet made four items on the old text and one on the new. `b7-replan` fails on Opus on both texts. The first b8 row on
-Opus at 49cb304e6 is a lost connection during `/compact`, so nothing was compacted; the row after it is the rerun.
+Opus at 49cb304e6 is a lost connection during the compaction turn, so nothing was compacted; the row after it is the rerun.
 
 | Case | Date | Commit | Label | Model | Effort | Result | Shape loaded |
 |---|---|---|---|---|---|---|---|
