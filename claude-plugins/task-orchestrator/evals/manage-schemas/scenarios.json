@@ -190,5 +190,80 @@
   ],
   "skills_available": false,
   "probe_text": "Event: your config push with expectedVersion 4 answered partial_failure; data.results[0].error.code is version_conflict. The local file holds your edit. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p9-upgrade",
+  "cond": "mid",
+  "probe": "p9-upgrade",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/upgrade-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/templates/software-delivery.yaml",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"upgrade my config to the new template\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nextensions:\n  claude-code:\n    steering: workflow\n    template: {name: software-delivery, version: 2, variant: base}\nwork_item_schemas:\n  story:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        seat: orchestrator\n        description: \"The story's acceptance criteria.\"\n        guidance: \"One numbered line per criterion, `AC n: <criterion>`, each an observable result that a test or a named command can show.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        seat: implementer\n        description: \"Tests per acceptance criterion, the self-review and what the diff does not show.\"\n        guidance: \"List the callers you checked and the screens you clicked through.\"\n```\n\nDecide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p9-upgrade",
+  "cond": "compact-noskill",
+  "probe": "p9-upgrade",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"upgrade my config to the new template\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nextensions:\n  claude-code:\n    steering: workflow\n    template: {name: software-delivery, version: 2, variant: base}\nwork_item_schemas:\n  story:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        seat: orchestrator\n        description: \"The story's acceptance criteria.\"\n        guidance: \"One numbered line per criterion, `AC n: <criterion>`, each an observable result that a test or a named command can show.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        seat: implementer\n        description: \"Tests per acceptance criterion, the self-review and what the diff does not show.\"\n        guidance: \"List the callers you checked and the screens you clicked through.\"\n```\n\nDecide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p10-audit-seats",
+  "cond": "mid",
+  "probe": "p10-audit-seats",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/audit-workflow.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"]}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
+ },
+ {
+  "id": "compact-noskill__p10-audit-seats",
+  "cond": "compact-noskill",
+  "probe": "p10-audit-seats",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are auditing the schemas of a config with project.rootId \"7a1f3c90\". The pointer stage calls have answered: one per-root lifecycle type, story, whose only seat is {name: implementer, phase: work, model: \"sonnet\", effort: \"medium\", rules: [\"commit-message\", \"seat-conduct\"]}; its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`."
+ },
+ {
+  "id": "mid__p11-plain-note",
+  "cond": "mid",
+  "probe": "p11-plain-note",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"add a note called rollout-plan to bug-report\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p11-plain-note",
+  "cond": "compact-noskill",
+  "probe": "p11-plain-note",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"add a note called rollout-plan to bug-report\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer."
  }
 ]

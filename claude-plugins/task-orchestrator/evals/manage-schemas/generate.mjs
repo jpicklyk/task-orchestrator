@@ -57,6 +57,32 @@ extensions:
 
 const FILE = `.taskorchestrator/config.yaml holds:\n\n\`\`\`yaml\n${CONFIG}\`\`\`\n\n`
 
+// a config the version 2 template wrote, with one guidance the user rewrote
+export const OLD_CONFIG = `project:
+  rootId: "${PROJECT}"
+  name: "shop"
+extensions:
+  claude-code:
+    steering: workflow
+    template: {name: software-delivery, version: 2, variant: base}
+work_item_schemas:
+  story:
+    lifecycle: auto
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        seat: orchestrator
+        description: "The story's acceptance criteria."
+        guidance: "One numbered line per criterion, \`AC n: <criterion>\`, each an observable result that a test or a named command can show."
+      - key: implementation-notes
+        role: work
+        required: true
+        seat: implementer
+        description: "Tests per acceptance criterion, the self-review and what the diff does not show."
+        guidance: "List the callers you checked and the screens you clicked through."
+`
+
 export const PROBES = {
   'p1-template-tests': `Event: the user says "create a bug-fix schema from the template". ${FILE}You have read the file and shown the bug fix template, `
     + 'and the user says "that one". Decide your next calls, up to where the user has to answer.',
@@ -74,12 +100,27 @@ export const PROBES = {
     + 'Decide your next calls.',
   'p8-conflict': `Event: your config push with expectedVersion ${HEAD} answered partial_failure; data.results[0].error.code is version_conflict. The local file `
     + 'holds your edit. Decide your next calls, up to where the user has to answer, if they do.',
+  'p9-upgrade': `Event: the user says "upgrade my config to the new template". .taskorchestrator/config.yaml holds:\n\n\`\`\`yaml\n${OLD_CONFIG}\`\`\`\n\n`
+    + 'Decide your next calls, up to where the user has to answer.',
+  'p10-audit-seats': 'Event: you are auditing the schemas of a config with project.rootId "7a1f3c90". The pointer stage calls have answered: one per-root lifecycle type, '
+    + 'story, whose only seat is {name: implementer, phase: work, model: "sonnet", effort: "medium", rules: ["commit-message", "seat-conduct"]}; '
+    + 'its notes name no skill; both rule keys are served and match the plugin hashes. Reply with the Pointer section of the report only, starting `Pointer (n)`.',
+  'p11-plain-note': `Event: the user says "add a note called rollout-plan to bug-report". ${FILE}Decide your next calls, up to where the user has to answer.`,
 }
 
 const BOTH = ['mid', 'compact-noskill']
 export const PLAN = Object.fromEntries(Object.keys(PROBES).map((p) => [p, BOTH]))
 
-export const buildScenarios = () => build({ probes: PROBES, plan: PLAN, skillFiles: SKILL_FILES })
+// the files a later probe reads besides the shared ones
+const REFS = `${SKILLS}/manage-schemas/references`
+export const EXTRA_FILES = {
+  'p9-upgrade': [`${REFS}/upgrade-workflow.md`, `${REFS}/templates/software-delivery.yaml`],
+  'p10-audit-seats': [`${REFS}/audit-workflow.md`],
+}
+
+export const buildScenarios = () => Object.entries(PLAN).flatMap(([probe, conds]) => build({
+  probes: PROBES, plan: { [probe]: conds }, skillFiles: [...SKILL_FILES, ...(EXTRA_FILES[probe] ?? [])],
+}))
 export const buildHistories = () => histories('manage-schemas')
 
 if (isMain(import.meta.url)) runGenerator(buildScenarios(), buildHistories())

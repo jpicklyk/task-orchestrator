@@ -136,3 +136,11 @@ test('every seat pin in this repo\'s config mirrors its dispatch class, unless i
     .map((p) => `.taskorchestrator/config.yaml:${p.at} seat ${p.name} pins ${p.model}/${p.effort}, class ${classOf[p.name]} is ${classes[classOf[p.name]].model}/${classes[classOf[p.name]].effort} (change the pin, or add a "# deliberate: <why>" comment)`)
   assert.deepEqual(drifted, [])
 })
+
+test('start states the shipped version of each template', () => {
+  const skill = readFileSync(join(PLUGIN, 'skills', 'start', 'SKILL.md'), 'utf8')
+  for (const file of [BASE, ENGINEERING, KNOWLEDGE, 'light-tracking.yaml']) {
+    const [, name, version] = text(file).match(/template: \{name: ([\w-]+), version: (\d+)/)
+    assert.match(skill, new RegExp('`' + name + '` ' + version + '\\b'), file)
+  }
+})

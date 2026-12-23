@@ -208,7 +208,7 @@ Ask the user the following questions (use `AskUserQuestion` for structured input
 **Question 4:** "What must be documented *before* work starts (queue phase)?"
 - Prompt with examples: requirements/acceptance criteria, research question, change scope
 - Aim for 1-3 notes; ask for each: key name, whether required, what agents should capture
-- For each note, ask: "Should this note have a skill framework? If so, what skill name?" (a project skill, plugin skill, or Claude Code built-in — e.g., `security-review` for security gates)
+- Suggest a note `skill` only for what the model cannot know, such as the project's own standards; do not ask about it for every note.
 
 **Question 5:** "What must be documented *after* implementation (work phase)?"
 - Prompt with examples: deviations from the plan, decisions the plan did not make, the verification command and result
@@ -216,7 +216,6 @@ Ask the user the following questions (use `AskUserQuestion` for structured input
 
 **Question 6 (if review phase):** "What must be documented/verified before closing (review phase)?"
 - Prompt with examples: deploy confirmation, smoke test results, sign-off
-- For each note, ask about the skill field
 
 **Question 7:** "Should we create a companion lifecycle skill at `.claude/skills/<schema-name>/SKILL.md`?"
 - This gives agents a `/<schema-name>` slash command with full phase-by-phase lifecycle guidance

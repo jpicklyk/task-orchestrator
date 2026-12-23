@@ -26,6 +26,7 @@ Classify from `$ARGUMENTS` and conversation context before making any tool calls
 | "create", "build", "new", "add schema", "define", "set up" | CREATE |
 | "recommend", "advise", "design", "what schema should I use", "help me choose", a described workflow with no schema name | CREATE (advisor path) |
 | "show", "view", "list", "what schemas", "display" | VIEW |
+| "upgrade", "new template version", "dead skill names" | UPGRADE |
 | "edit", "modify", "change", "update", "add note to", "remove note from" | EDIT |
 | "delete", "remove schema", "drop" | DELETE |
 | "undo", "roll back", "restore", "previous version" | ROLLBACK |
@@ -45,12 +46,12 @@ If `$ARGUMENTS` contains both an action and a schema name (e.g., "view bug-fix")
 The target file is the path on the SessionStart context's `Config:` line (project or personal scope) when there is one, otherwise `.taskorchestrator/config.yaml`. In personal scope that is the user-level file, so an edit applies to every directory that has no project config of its own. Check if the target file exists by reading it.
 
 **If the file does not exist:**
-- For **VIEW**, **VALIDATE** or **AUDIT**: report "No schemas configured — `.taskorchestrator/config.yaml` does not exist." and stop.
+- For **VIEW**, **VALIDATE**, **AUDIT** or **UPGRADE**: report "No schemas configured — `.taskorchestrator/config.yaml` does not exist." and stop.
 - For **CREATE**, create the file with the new schema (create-workflow Step 4). For **EDIT** or **DELETE**, report "No schemas configured" and stop.
 
 **If the file exists:** Read and parse it. Proceed to Step 3.
 
-> **Note:** a config document has these top-level keys: `work_item_schemas`, `traits`, `resources` (the server file only), `note_limits`, `status_labels`, `independence`, `runs`, `decision_classes`, `orchestrator`, `run_steps`, `project` and `extensions`. `project:` anchors a workspace to a project root item and is written by setup (`/task-orchestrator:start`), never by this skill; `extensions:` holds the plugin's own settings under `extensions.claude-code` (see `references/config-format.md` -> "Plugin settings"). Never drop or rewrite either: every write operation in Step 3 (CREATE/EDIT/DELETE) must carry `project` and `extensions` through verbatim, byte for byte. See `references/config-format.md` -> Project Scoping for the `project` fields, and -> "Resources (Trait Dimension)" for `resources:`.
+> **Note:** a config document has these top-level keys: `work_item_schemas`, `traits`, `resources` (the server file only), `note_limits`, `status_labels`, `independence`, `runs`, `decision_classes`, `orchestrator`, `run_steps`, `project` and `extensions`. `project:` anchors a workspace to a project root item and is written by setup (`/task-orchestrator:start`), never by this skill; `extensions:` holds the plugin's own settings under `extensions.claude-code` (see `references/config-format.md` -> "Plugin settings"). Never drop or rewrite either: every write operation in Step 3 (CREATE/EDIT/DELETE/UPGRADE) must carry `project` and `extensions` through verbatim, byte for byte, with one exception: UPGRADE raises `extensions.claude-code.template.version`. See `references/config-format.md` -> Project Scoping for the `project` fields, and -> "Resources (Trait Dimension)" for `resources:`.
 >
 > **Never write** `actor_authentication`, `auditing`, `schema_resolution`, or a top-level `orchestration`, `retrospective` or `actor_attribution`. They are gone from the 4.0 config: a leftover `actor_authentication` key fails server startup, a push rejects the others, and `actor_attribution` has no reader left. VALIDATE and every write flag any of them found in the file, with the fix: delete `actor_authentication`, `auditing` and `schema_resolution`; move `retrospective` under `extensions.claude-code` and the `orchestration.mode` value to `extensions.claude-code.steering`; delete `actor_attribution`. Caller identity is not configured here: it comes from the server's `API_AUTH_MODE` (see `/task-orchestrator:start`).
 
@@ -125,11 +126,15 @@ Read current config, display the target schema, ask what to change (add note, re
 
 When the requested change is conduct, a verify command, a model choice or plugin behaviour rather than the workflow's structure, find its layer first with [layer-test.md](../_shared/layer-test.md); a change whose layer is not the config file goes to that layer's owner instead. When the edit or new schema writes or carries over note guidance, apply the layer test to each sentence; only what the note records stays in `guidance`.
 
-When adding or editing a note, offer the `skill` field: "Should this note have a skill framework? If so, provide the skill name (e.g., `security-review`, or a skill that exists in this workspace). The skill will be invoked before the agent fills the note."
+Suggest a note `skill` only for what the model cannot know, such as the project's own standards; do not ask about it for every note.
 
 If the target schema is not found in config.yaml, inform the user and offer to CREATE instead.
 
 For detailed workflow, see `references/edit-workflow.md` in this skill folder.
+
+### UPGRADE - Bring a Template Config Up to Date
+
+Compares the file with the shipped setup template and applies only the changes the user chooses. See `references/upgrade-workflow.md` in this skill folder. In director mode the background agent returns the hunks and applies nothing; the chosen ones are a second dispatch.
 
 ### DELETE — Remove a Schema
 
@@ -201,7 +206,7 @@ Needs a `project.rootId` (rollback is a server operation on the root's stored ve
 
 ## Step 4 — Report
 
-**For write operations (CREATE, EDIT, DELETE):**
+**For write operations (CREATE, EDIT, DELETE, UPGRADE):**
 - Show what changed in the config file
 - **Sync to server (if the file has `project.rootId` — a project root or the personal root):** The local write is authoritative; the push puts it on the server for that root. Use the file text with CRLF replaced by LF as `configYaml` (at most 131072 bytes).
 

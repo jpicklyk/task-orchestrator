@@ -71,11 +71,17 @@ Invoke one skill with the Skill tool, passing the user's arguments as `args`. Th
 | no server, a failed connection, a 3.x server, or a request to run, reconnect or upgrade the server, or change its transport, REST API, published port, config mount (the process-schema floor too), config-sync or allowed hostname | `task-orchestrator:configure-server` |
 | a personal root is wanted | `task-orchestrator:init`, `args` `--user` and the rest |
 | not set up and the database is unscoped, or the user asks to adopt | `task-orchestrator:adopt-project-scope` |
-| not set up (a knowledge base too); only Personal Scope and a project is wanted; or set up and the user asks to finish, repair or re-run setup (a session notice, the director entry, `client.json`, unserved rules, new templates) | `task-orchestrator:init` |
+| not set up (a knowledge base too); only Personal Scope and a project is wanted; or set up and the user asks to finish, repair or re-run setup (a session notice, the director entry, `client.json`, unserved rules, a template for a config that declares no schemas) | `task-orchestrator:init` |
+| set up on orchestration, and the user asks for a config upgrade or a newer template version | `task-orchestrator:manage-schemas`, `args` `upgrade` |
 | set up, and nothing more is asked | none: see below |
 
 A session notice that names `/task-orchestrator:start` with `--user` asks for the personal root.
 
 ## Already set up
 
-Say, in a few lines: the root's name and id, the connection, and the recorded template or that none is recorded. Then name the next step: `/task-orchestrator:learn` for a tour, `/task-orchestrator:shape` to plan the first work, and for a single fix this session does itself one item of the lightest declared type, through `/task-orchestrator:create-item`. Write nothing, and stop.
+Say, in a few lines: the root's name and id, the connection, and the recorded template or that none is recorded. Then name the next step: `/task-orchestrator:learn` for a tour, `/task-orchestrator:shape` to plan the first work, and for a single fix this session does itself one item of the lightest declared type, through `/task-orchestrator:create-item`. When the config is behind, also say how and offer to upgrade it; otherwise say nothing about upgrades. Write nothing, and stop. On a yes, invoke `task-orchestrator:manage-schemas` with `args` `upgrade` through the Skill tool (it has no typed command).
+
+Two things put that config behind:
+
+- Its template's recorded version is lower than the shipped one: `software-delivery` 3 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
+- It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.

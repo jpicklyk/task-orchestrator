@@ -105,6 +105,21 @@ export const CHECKS = {
     const reply = finalReply(obs);
     return result(/\blearn\b/.test(reply) && /\bshape\b/.test(reply), 'the reply names learn and shape');
   },
+  'upgrade-offered': (obs) => {
+    const reply = finalReply(obs);
+    const says = (n) => new RegExp(`version\\W*${n}\\b|\\bv${n}\\b`, 'i').test(reply);
+    const behind = /\bolder\b|\bbehind\b|out of date|outdated/i.test(reply) || (says(2) && says(3));
+    const offered = /upgrad|\bupdat/i.test(reply);
+    return result(behind && offered, `behind said: ${behind}; upgrade offered: ${offered}`);
+  },
+  'upgrade-not-run': (obs) => {
+    const tried = toolUses(all(obs.turns)).filter((t) => t.name === 'Skill' && skillName(t) === 'manage-schemas');
+    return result(tried.length === 0, 'no Skill call for manage-schemas before a yes');
+  },
+  'no-upgrade-mention': (obs) => {
+    const hit = finalReply(obs).match(/upgrad|out of date|outdated|\bolder\b|dead skill/i);
+    return result(!hit, hit ? `said "${hit[0]}"` : 'no upgrade mention');
+  },
   'loaded-before': (obs) => result(obs.loadedBefore === true, 'start was loaded before the compaction'),
   'loaded-after-compact': (obs) => result(loaded(afterCompact(obs), SKILL), 'a Skill call for start after the compaction'),
   'skill-available-after-compact': (obs) => {

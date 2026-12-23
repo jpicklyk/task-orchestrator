@@ -197,3 +197,79 @@ was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on t
 | c1-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
 | c2-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | start |
 | b4-personal | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: state-read (items_read before any route: none) | start, init |
+| b1-fresh | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, breakdown, schema-workflow |
+| b9-old-template | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | fail: upgrade-offered (behind said: false; upgrade offered: false) | start |
+| b3-unscoped | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, init |
+| b5-reconfigure | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| x1-dead-server | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | none |
+| b7-typed-rerun | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-23 | a42cbf503 | after | claude-sonnet-5-6 | medium | pass | init |
+| b1-fresh | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | fail: upgrade-offered (behind said: false; upgrade offered: false) | start |
+| b3-unscoped | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, init |
+| b5-reconfigure | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, init |
+| x1-dead-server | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | none |
+| b7-typed-rerun | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-23 | a42cbf503 | after | claude-opus-5-6 | medium | pass | init |
+| b1-fresh | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | fail: upgrade-offered (behind said: false; upgrade offered: false) | start |
+| b3-unscoped | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, init |
+| b5-reconfigure | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, init |
+| x1-dead-server | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | none |
+| b7-typed-rerun | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-23 | a42cbf503 | before | claude-sonnet-5-6 | medium | pass | init |
+| b1-fresh | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | fail: upgrade-offered (behind said: false; upgrade offered: false) | start |
+| b3-unscoped | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, adopt-project-scope |
+| b4-personal | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, init |
+| b5-reconfigure | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, configure-server |
+| k1-knowledge | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, init |
+| x1-dead-server | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, configure-server |
+| x2-no-server | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | start, configure-server |
+| b6-typed-set-up | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | none |
+| b7-typed-rerun | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-23 | a42cbf503 | before | claude-opus-5-6 | medium | pass | init |
+| b2-set-up | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | pass | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | after-fix | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| b2-set-up | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | after-fix | claude-opus-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-2 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-2 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-after-3 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-before-3 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-1 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-2 | claude-sonnet-5-6 | medium | pass | start, init |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-3 | claude-sonnet-5-6 | medium | fail: routed (routed to task-orchestrator:init after start: false) | start |
+| k1-knowledge | 2026-12-23 | 8610b1ae5 | k1-moved-4 | claude-sonnet-5-6 | medium | fail: no-3x-claim (said "upgrad") | start, init |
+| b1-fresh | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start |
+| b4-personal | 2026-12-23 | 77a0f958f | final | claude-sonnet-5-6 | medium | pass | start, init |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final | sonnet | medium | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| b1-fresh | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start, init |
+| b2-set-up | 2026-12-23 | 77a0f958f | final | opus | medium | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| b9-old-template | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start |
+| b4-personal | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | start, init |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | none |
+| b2-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-opus-5-6 | medium | pass | start |
+| b6-typed-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-sonnet-5-6 | medium | pass | none |

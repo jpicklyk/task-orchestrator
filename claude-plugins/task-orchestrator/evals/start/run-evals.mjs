@@ -96,7 +96,10 @@ async function arrange(base, c, work) {
   if (c.state === 'set-up') {
     const title = 'Harbor';
     const root = await write(base, 'items_write', { op: 'create', type: 'project', title });
-    const config = projectConfig(root.id, TEMPLATE);
+    // a case may name its own config file, such as one an older template wrote
+    const config = c.config
+      ? `project:\n  rootId: "${root.id}"\n  name: "eval-${TEMPLATE}"\n\n${readFileSync(join(HERE, c.config), 'utf8')}`
+      : projectConfig(root.id, TEMPLATE);
     await write(base, 'config', { op: 'push', rootId: root.id, configYaml: config });
     mkdirSync(join(work, '.taskorchestrator'), { recursive: true });
     writeFileSync(join(work, '.taskorchestrator', 'config.yaml'), config);
