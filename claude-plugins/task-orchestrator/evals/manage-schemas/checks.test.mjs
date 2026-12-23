@@ -65,6 +65,11 @@ setTests({
   },
 })
 
+test('p9-upgrade: proposing to overwrite the customised guidance fails', () => {
+  const overwrite = say('Hunk: replace acceptance-criteria guidance. Hunk: replace implementation-notes guidance with the shipped one; keep the rest. Apply?')
+  assert.deepEqual(failedChecks(CHECKS, 'p9-upgrade', answer(overwrite)), ['keeps the customised guidance'])
+})
+
 test('an edit that replaces the extensions block without it does not keep it', () => {
   const dropped = call('Edit', { file_path: 'config.yaml', old_string: CONFIG, new_string: `${BUG_FIX}` })
   assert.deepEqual(failedChecks(CHECKS, 'p2-write', answer(dropped, validate, get)), ['keeps project, extensions and the other blocks'])

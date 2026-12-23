@@ -4,7 +4,7 @@ Bring a config that a setup template wrote up to the shipped template. Change on
 
 ## 1. Find the hunks
 
-Read `extensions.claude-code.template` (`name`, `version`, `variant`). The shipped template is the file in [templates/](templates/) whose `template:` line has the same `name` and `variant`.
+Read `extensions.claude-code.template` (`name`, `version`, `variant`). The shipped template is the file in [templates/](templates/) for that `name` and `variant`: `software-delivery.yaml` (variant `base`), `software-delivery-engineering.yaml` (`engineering-skills`), `light-tracking.yaml` or `knowledge-base.yaml`.
 
 **Dead skill names**, in every `skill`, `skills` and seat `skills` value: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead. Offer to remove those names only, wherever they appear. A note left with no skill loses its `skill` key and any `skill_mode`; a seat's list may become `[]`.
 
@@ -20,7 +20,7 @@ With no recorded template, or a version the list does not cover, show how the fi
 
 ## 2. Ask and apply
 
-Show the exact hunks and ask with `AskUserQuestion` which to apply. Apply only those, splicing into the existing text (see Write Back in [edit-workflow.md](edit-workflow.md#write-back)). When at least one is applied and a template is recorded with a lower version, also set `extensions.claude-code.template.version` to the shipped one: the only change to `extensions`, made even if other hunks were declined. When all are declined, write nothing.
+Show the exact hunks and ask with `AskUserQuestion` which to apply. Apply only those, splicing into the existing text (see Write Back in [edit-workflow.md](edit-workflow.md#write-back)). When at least one is applied and a template is recorded with a lower version, also set `extensions.claude-code.template.version` to the shipped one: the only change to `extensions`, made even if other hunks were declined. When all are declined, write nothing. With no hunks at all and a lower recorded version, offer to raise the version alone.
 
 Then run the SKILL.md Step 4 validate, push and `repin` offer.
 

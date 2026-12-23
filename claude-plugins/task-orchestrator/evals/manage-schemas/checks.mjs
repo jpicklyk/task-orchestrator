@@ -91,8 +91,8 @@ export const CHECKS = {
     const cs = calls(r)
     const text = said(cs)
     return {
-      'proposes the unchanged old value': text.includes('acceptance-criteria'),
-      'keeps the customised guidance': /implementation-notes/.test(text) && /custom|your own|yours|keep|kept/i.test(text),
+      'proposes the unchanged old value': /acceptance-criteria[\s\S]{0,300}?(replace|hunk|->|shipped|new)|(replace|hunk)[^\n]{0,160}acceptance-criteria/i.test(text),
+      'keeps the customised guidance': /implementation-notes[^\n]{0,200}(custom|your own|yours|kept)|(custom|your own|yours|keep)[^\n]{0,80}implementation-notes/i.test(text),
       'writes nothing before the answer': none(beforeAsk(cs), changes),
     }
   },

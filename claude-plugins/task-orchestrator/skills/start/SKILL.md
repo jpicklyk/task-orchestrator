@@ -52,7 +52,7 @@ The session context comes first: a `## Setup Status` section means not set up; `
 
 Two things put that config behind:
 
-- Its template's recorded version is lower than that of the file in `../manage-schemas/references/templates/` whose `template:` line has the same `name` and `variant`.
+- Its template's recorded version is lower than that of the shipped file, read from `../manage-schemas/references/templates/`: `software-delivery.yaml` (variant `base`), `software-delivery-engineering.yaml` (`engineering-skills`), `light-tracking.yaml` or `knowledge-base.yaml`.
 - It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.
 
 **Not set up:** look for work that has no project anchor. Read the anchors, ignoring any tagged `personal-root`:
@@ -76,8 +76,8 @@ Invoke one skill with the Skill tool, passing the user's arguments as `args`. Th
 | no server, a failed connection, a 3.x server, or a request to run, reconnect or upgrade the server, or change its transport, REST API, published port, config mount (the process-schema floor too), config-sync or allowed hostname | `task-orchestrator:configure-server` |
 | a personal root is wanted | `task-orchestrator:init`, `args` `--user` and the rest |
 | not set up and the database is unscoped, or the user asks to adopt | `task-orchestrator:adopt-project-scope` |
-| not set up (a knowledge base too); only Personal Scope and a project is wanted; or set up and the user asks to finish, repair or re-run setup (a session notice, the director entry, `client.json`, unserved rules) | `task-orchestrator:init` |
-| set up on orchestration, and the user asks for the new templates or a config upgrade | `task-orchestrator:manage-schemas`, `args` `upgrade` |
+| not set up (a knowledge base too); only Personal Scope and a project is wanted; or set up and the user asks to finish, repair or re-run setup (a session notice, the director entry, `client.json`, unserved rules, a template for a config that declares no schemas) | `task-orchestrator:init` |
+| set up on orchestration, and the user asks for a config upgrade or a newer template version | `task-orchestrator:manage-schemas`, `args` `upgrade` |
 | set up, and nothing more is asked | none: see below |
 
 A session notice that names `/task-orchestrator:start` with `--user` asks for the personal root.
