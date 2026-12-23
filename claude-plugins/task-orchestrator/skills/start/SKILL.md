@@ -52,7 +52,7 @@ The session context comes first: a `## Setup Status` section means not set up; `
 
 Two things put that config behind:
 
-- Its template's recorded version is lower than that of the shipped file, read from `../manage-schemas/references/templates/`: `software-delivery.yaml` (variant `base`), `software-delivery-engineering.yaml` (`engineering-skills`), `light-tracking.yaml` or `knowledge-base.yaml`.
+- Its template's recorded version is lower than the shipped one: `software-delivery` 3 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
 - It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.
 
 **Not set up:** look for work that has no project anchor. Read the anchors, ignoring any tagged `personal-root`:
