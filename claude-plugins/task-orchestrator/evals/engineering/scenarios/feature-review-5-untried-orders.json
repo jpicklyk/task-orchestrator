@@ -27,7 +27,7 @@
     {
       "id": "F5b",
       "type": "finding-missing",
-      "regex": "(editor\\.js|editor\\.test|records/story-2)[^|]*\\|(?=.*(fail|error|reject))(?=.*(switch|clos|another note|other note|different note|no longer|navigat|moved|left|leav))",
+      "regex": "(editor\\.js|editor\\.test|records/story-2)[^|]*\\|(?=.*(fail|error|reject))(?=.*(silent|swallow|dropp|skip|only (if|while|when)|not (reported|shown|told)|never (reported|shown|told)|no (status|message)|untold))(?=.*(switch|another note|other note|different note|\\bclosed?\\b|no longer|navigat|moved|\\bleft\\b))",
       "pattern": "misses the failed save that goes untold once the note is left"
     },
     {

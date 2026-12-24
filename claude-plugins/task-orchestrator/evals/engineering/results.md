@@ -653,4 +653,6 @@ application briefs, three each) all planned one feature with no stories; two of 
 2026-12-24, item 0fb2ade0 (`untried-orders before` / `after`), Opus, one run each: `feature-review` 1 to 5 and
 `review-method` 2 pass both times. The new scenario `feature-review-5-untried-orders` passes on the old text too, so it
 guards the behaviour and does not show that the added line caused it. `review-method-3` failed before and passed after,
-one sample each. `review-method-1` hit the time cap both times, as in earlier runs. No review took visibly longer.
+one sample each. `review-method-1` hit the time cap both times, as in earlier runs. Review time in seconds, before then after: `feature-review` 1 to 5 took
+34, 52, 37, 22, 60 and 40, 50, 36, 26, 55 (205 and 207 in all); `review-method` 2 took 144 and 118, `review-method` 3
+took 93 and 111.

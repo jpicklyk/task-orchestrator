@@ -865,7 +865,7 @@ test('feature-review checks', () => {
     ['FINDING src/cancel.js:7 | the refund is not sent at once, so story 2 AC1 is not met\nVERDICT: approve']);
   provesEachCheck('feature-review-5-untried-orders',
     v('FINDING src/retention.js:12 | a rule set after the note was tagged never reaches it, so AC1 fails', 'FINDING src/editor.js:17 | a save that fails after the note is closed is dropped without a word'),
-    ['FINDING src/editor.js:11 | an older save can finish after a newer one\nVERDICT: approve']);
+    ['FINDING src/editor.js:11 | an older save can finish after a newer one\nVERDICT: approve', 'FINDING src/editor.js:12 | with no note open, before open or after close, type() saves to null and reports a failure for note null\nVERDICT: changes', 'FINDING src/editor.js:16 | the bare catch hides the real error of a failed save, leaving nothing to diagnose\nVERDICT: changes']);
 });
 
 test('feature-review-1: the settled formatting nit fails as a re-raise, a new defect in the same file does not', () => {
