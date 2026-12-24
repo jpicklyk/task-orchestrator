@@ -25,7 +25,7 @@ Start with no story and divide only for a reason below. A part that cannot start
 - one change is risky enough to need its own check, or to be reverted without the rest;
 - a mechanical diff is large enough to bury a behaviour change for the reader of the pull request.
 
-**Make one story when**
+**Do not divide when**
 - one part cannot be green on the main line without the other;
 - they are several small changes to one area, such as fixes to one screen or module, that one reviewer can judge together;
 - the fixed cost of a story (planning, records, review, tests, a CI run) exceeds the work, and a related story can take it in;

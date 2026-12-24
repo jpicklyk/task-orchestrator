@@ -36,6 +36,9 @@ Old values of `software-delivery` version 3, both variants:
 feature.default_traits: [delegated, session-tracked, reviewed]
 feature.feature-summary.guidance: "Start with the user's request in their own words, or a pointer to where it is kept: the review judges the result against it. Then the goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
 feature.work-breakdown.guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`."
+traits.reviewed.description: "Adds the review record: the findings register, the finding dispositions and the fix-cycle rulings."
+traits.reviewed.applies_when: "name it in a type's default_traits."
+traits.reviewed.notes.amendments.seat: planner
 ```
 
 The reviewer seat moved from the `feature` type to the shipped `feature-review` trait with the same values: removing `feature.seats`, changing `feature.default_traits` and adding the trait are one hunk, applied whole or not at all. A `feature.seats` or `traits.reviewed` value the user changed is theirs: carry it to the new trait. `traits.reviewed` goes when nothing else names it. Before a `repin`, add `feature-review` to each open feature it applies to, or that feature loses its review.
