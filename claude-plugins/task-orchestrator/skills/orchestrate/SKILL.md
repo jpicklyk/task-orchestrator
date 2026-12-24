@@ -103,7 +103,7 @@ Before dispatching a seat at a feature or wave parent, branch on the parent's ro
 
 Delegation prompts include entity ids and the context needed; subagents start fresh.
 
-**Keep a builder's prompt short.** For the first dispatch of an implementer on a planned item, give only the ids and root, the working folder and branch, the request files and item notes to read, its rule keys, the commit form and what to report. Those files and notes already say what to build and what counts as done: do not restate them, and add no advice of your own on design, testing, checking, screenshots or polish.
+**Keep a builder's prompt short.** For the first dispatch of an implementer on a planned item, give only the ids and root, the working folder and branch, the request files and item notes to read, its rule keys, its verify commands, the commit form and what to report. Those files and notes already say what to build and what counts as done: do not restate them, and add no advice of your own on design, testing, checking, screenshots or polish.
 
 ### Judgment stays, mechanical work goes down
 
