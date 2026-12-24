@@ -10,6 +10,7 @@ One-story work is a `feature` item with no child stories. The planning session b
 - **Fixes.** The session that built the work fixes the findings, and related bugs, itself in one pass. A separate builder is resumed to fix its own story. A fresh agent at raised effort is dispatched only when the builder cannot be resumed or its fix fails again.
 - **No re-check for a standalone, childless item the orchestrator built** (no parent feature, no stories). Each fixed defect has a test that failed first. Other work keeps the reviewer's re-check.
 - **A builder's brief** carries ids, paths, rules and the report form, and no testing or polish advice of the orchestrator's own.
+- **Parts that build on each other are one story** (amended 2026-12-24, item `6be22c72`, owner approval), whatever they serve, however they are tested and however risky they are. They divide only when the first must be released and observed first, its result decides what is built next, or a project's own limit says so. Two of four planning runs had split a new application on the exceptions this removes.
 
 This supersedes, in [0025](0025-feature-review-and-self-reviewed-stories.md): that every feature with a review phase is reviewed, one story or many; that a story is the only unit of building; and the re-check for one-story work. The rest of 0025 stands. It also supersedes, in [0027](0027-pull-request-lifecycle-rides-the-item-gates.md), that a pull request never belongs to a feature: a feature with no stories has its own.
 
@@ -29,6 +30,7 @@ On the Envelopes benchmark a Task Orchestrator build took 74 minutes against 18 
 - A one-story change with no risk reaches the user's acceptance with no independent check.
 - A review register of one-story work can stay `Fail` after its findings are fixed; the accept card reads the dispositions.
 - The approval covered one-story work only: multi-story features and run fix cycles are unchanged.
+- A long chain of dependent work goes to one builder unless the project sets a limit, a risky early part is not checked before the rest builds on it, and parts on a shared foundation are not built in parallel.
 
 ## Reopen when
 

@@ -14,11 +14,13 @@ A story is one implementer's unit, and it ships as its own pull request: one bra
 
 So the question "one pull request or several?" is the question "one result, or several stories?". Changes that must reach the main line together are never divided. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
 
-Start with no story and divide only for a reason below. A part that cannot start until another part is built is the rest of the same work, not a second story, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both and neither needs a check of its own first, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
+Start with no story and divide only for a reason below. A part that cannot start until another part is built is the rest of the same work, not a second story, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: merge the two unless one of the two reasons under Order divides them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
 ## How big a story is
 
-**Make two stories when**
+Where one part needs what another produces, they are one story, whatever they serve, however they are tested and however risky they are; only the two reasons under Order divide them.
+
+**Make two stories of parts that need nothing from each other when**
 - the changes serve different purposes, so judging one tells a reviewer nothing about the other;
 - the files that need judgement are more than one context can hold (when the project sets a file limit for one implementer's unit, use it; this skill adds no number);
 - a reviewer could not give the whole one verdict;
@@ -37,4 +39,4 @@ Where you do divide, each story leaves something working end to end; a layer (st
 
 ## Order
 
-A story waits for another only for a real reason: the other's state has to be released and observed first (a data migration); the other's result decides the rest of the plan (a measurement, a spike); or it needs what the other produces, and one builder could not hold both or one of them is risky enough to need its own check. A story that waits starts from a main line that already holds the one it waited for. Preferring an order is not a reason.
+A story waits for another only for one of two reasons: the other's state has to be released and observed first (a data migration), or the other's result decides the rest of the plan (a measurement, a spike). Any other part that needs what another produces is the rest of the same story. A story that waits starts from a main line that already holds the one it waited for. Preferring an order is not a reason.
