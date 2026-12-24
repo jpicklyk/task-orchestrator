@@ -82,7 +82,7 @@ project:
 
 extensions:
   claude-code:
-    template: {name: software-delivery, version: 3, variant: base}
+    template: {name: software-delivery, version: 4, variant: base}
     # ...then the template's own keys</pre>
   <p>Setup validates the file and pushes it to the server. A refusal is shown as <code>path: reason</code> lines and nothing is stored. The local file is already saved, so you fix it and re-run, or ask <code>/task-orchestrator:tune</code>. Re-running setup on a set-up project is safe.</p>
   <p>It ends with one line on <em>steering</em>, the setting that decides how strongly the plugin&rsquo;s hooks guide a session (<code>extensions.claude-code.steering</code>; <code>workflow</code> when absent). Set it to <code>schema</code> for less, or <code>off</code> for none.</p>
@@ -94,7 +94,7 @@ extensions:
   <div class="tscroll"><table>
     <thead><tr><th>Template</th><th>Declares</th><th>Page</th></tr></thead>
     <tbody>
-      <tr><td>Software delivery (recommended)</td><td><code>feature</code>, <code>story</code>, <code>bug</code> and a lighter <code>default</code> type, with agent seats, a feature review and your acceptance.</td><td><a href="software-delivery.html">Software delivery</a></td></tr>
+      <tr><td>Software delivery (recommended)</td><td><code>feature</code>, <code>story</code>, <code>bug</code> and a lighter <code>default</code> type, with agent seats, a review of larger or risky features and your acceptance.</td><td><a href="software-delivery.html">Software delivery</a></td></tr>
       <tr><td>Light tracking</td><td>One <code>task</code> type with a short <code>intent</code> note. No seats, no review.</td><td><a href="light-tracking.html">Light tracking</a></td></tr>
       <tr><td>Knowledge base</td><td><code>topic</code>, <code>entry</code> and <code>source</code>, with no phases.</td><td><a href="knowledge-base.html">Knowledge base</a></td></tr>
     </tbody>
