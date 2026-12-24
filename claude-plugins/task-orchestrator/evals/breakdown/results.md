@@ -119,5 +119,6 @@ sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did n
 | 2-light-tracking | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | pass | yes | 3 | 1 |
 
 2026-12-24, item 58ab030f (`one-story after`): before is the `fafe47b9d` rows for scenarios 1 and 2 (the skill is
-unchanged on `da243f3c9`), 4/4; after 4/4. Scenarios 3 to 5 not run: a lifecycle-free cut and skill loading after a
+unchanged on `da243f3c9`, other plugin text is not), 4/4; after 4/4. Both
+scenario 1 sessions added `feature-review` to the feature, which no check grades. Scenarios 3 to 5 not run: a lifecycle-free cut and skill loading after a
 compaction are not reached by the change.

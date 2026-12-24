@@ -318,7 +318,10 @@ the new text and none in its run on the old.
 | b12-related-importer-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
 | b12-related-importer-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
 
-2026-12-24, item 58ab030f (`one-story after`): `b1`, `b2`, `b5`, `b11`, `b12`, after 10/10. Before is reused, 10/10:
-`b1`, `b2` at `dfb23663e` (skill unchanged on `da243f3c9`); `b5`, `b11` at `094982821` and `b12` at `eb4e4d37a`, where
-the skill differs only outside the sizing step. The other cases were not run: triggers and compaction cases rest on the
-unchanged description, and the rest do not turn on sizing.
+2026-12-24, item 58ab030f (`one-story after`): `b1`, `b2`, `b5`, `b10`, `b11`, `b12`, after 12/12 (`b10` at
+`4aeb6c4ad`, a results-only commit on `ec213ace3`). Both `b1` sessions added `feature-review` to the feature, which no
+check grades. Before is reused: `b1`, `b2` at `dfb23663e` (skill unchanged on `da243f3c9`); `b5`, `b10`, `b11` at
+`094982821` and `b12` at `eb4e4d37a`, where `da243f3c9` differs only in the text on assumptions that change what users
+get; other plugin text differs too. Those rows pass, except one of four Sonnet `b5` answers at `094982821`
+(`plan-adopted`). The other cases were not run: triggers and compaction cases rest on the unchanged description, and the
+rest do not turn on sizing.

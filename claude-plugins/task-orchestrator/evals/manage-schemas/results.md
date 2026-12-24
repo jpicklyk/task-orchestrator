@@ -107,4 +107,5 @@ Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medi
 | before | 3/3 | 3/3 |
 | after | 3/3 | 3/3 |
 
-The other probes and the audit and validate case folders were not run: they read none of the changed text beyond one guidance sentence. `compact-noskill` reads no skill file.
+The other probes and the audit and validate case folders were not run: they read none of the changed text beyond one guidance sentence. `compact-noskill` reads no skill file. `p9` starts from a version 2 config and does not grade the version 4 hunk that
+moves the reviewer seat to the trait.
