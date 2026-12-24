@@ -22,7 +22,7 @@ With no recorded template, or a version the list does not cover, show how the fi
 
 Show the exact hunks and ask with `AskUserQuestion` which to apply. Apply only those, splicing into the existing text (see Write Back in [edit-workflow.md](edit-workflow.md#write-back)). When at least one is applied and a template is recorded with a lower version, also set `extensions.claude-code.template.version` to the shipped one: the only change to `extensions`, made even if other hunks were declined. When all are declined, write nothing. With no hunks at all and a lower recorded version, offer to raise the version alone.
 
-Then run the SKILL.md Step 4 validate, push and `repin` offer.
+Then run the SKILL.md Step 4 validate and push. Do not take the `repin` list from `affectedInFlight`: it compares note keys, roles, required flags and lifecycle, never seat skills or guidance. Offer to `repin` every item under the project root that is not terminal, leaving out the root itself (`items_read` `list` with `ancestorId`, one call for each of the roles `queue`, `work`, `review` and `blocked`, following `page.next`).
 
 ## What each version changed
 
