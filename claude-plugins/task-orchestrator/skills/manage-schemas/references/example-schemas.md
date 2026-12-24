@@ -17,7 +17,7 @@ work_item_schemas:
         required: true
         seat: orchestrator
         description: "Lean feature-level summary - the goal and a non-goals pointer."
-        guidance: "Keep this lean - target under 1k chars. Cover: (1) the user's request in their own words, or a pointer to where it is kept, since the review judges the result against it, (2) the goal in 2-3 sentences, (3) a pointer to where non-goals and alternatives are recorded. The cut into child items is in work-breakdown, and each child's acceptance criteria are in its own acceptance-criteria note, not here."
+        guidance: "Keep this lean - target under 1k chars. Cover: (1) the user's request in their own words, or a pointer to where it is kept, since the review judges the result against it, (2) the goal in 2-3 sentences, (3) a pointer to where non-goals and alternatives are recorded. The cut into child items is in work-breakdown, and each child's acceptance criteria are in its own acceptance-criteria note, not here. With no children, they are here."
       - key: work-breakdown
         role: queue
         required: true

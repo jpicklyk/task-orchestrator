@@ -1,12 +1,12 @@
 ---
 name: feature-review
-description: "The one independent review of a feature as a whole. Use when reviewing the merged result of a feature's stories (its child items), whether it has one story or many."
+description: "The one independent review of a feature as a whole. Use when reviewing a feature's finished result: the merged work of its stories (child items), or a feature with none, built as one piece."
 user-invocable: false
 ---
 
 # Feature Review
 
-You review the merged result of a feature's stories, once, as a whole. `task-orchestrator-engineering:review-method` says how to write findings and the verdict; this skill says what to check at feature level.
+You review a feature's finished result, once, as a whole: its stories merged, or with no stories the feature itself, whose criteria are in its goal note. `task-orchestrator-engineering:review-method` says how to write findings and the verdict; this skill says what to check at feature level.
 
 - **What was asked, and what was learned.** Judge the finished work against the user's own request and what came to light while it was built. The plan, the goal note and the criteria are one reading of that: use them, but do not let them limit the review. Work that follows a wrong plan is a finding; a sound departure from the plan is not. When the request is nowhere in the record, say so.
 - **The goal.** Every story can meet its criteria while the feature still misses its goal. Anything the diff does that nobody asked for and nothing learned explains is a finding.

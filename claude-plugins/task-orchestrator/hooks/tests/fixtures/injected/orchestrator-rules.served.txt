@@ -1,4 +1,4 @@
-ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 921a3a0a), feature-closure (served 3fbc6e20), orchestration-discipline (served 5b7bccf8). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: task-orchestrator:breakdown, task-orchestrator:schema-workflow, contract-change-sweep.
+ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 921a3a0a), feature-closure (served df3bf580), orchestration-discipline (served ecbd1e91). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: task-orchestrator:breakdown, task-orchestrator:schema-workflow, contract-change-sweep.
 
 # protocol.orchestrator
 
@@ -91,9 +91,9 @@ closes it. This rule is the one owner of the things you must do however you were
 
 # feature-closure
 
-1. **One review of the merged result.** A parent with a review phase is reviewed once, after every child is terminal, against what was asked for and learned; goal and criteria guide it, not limit it.
-2. **Every finding is disposed.** Each gets one line in the parent's finding-dispositions note (legacy default key `orchestrator-confirmation`), in the `grammar.finding-dispositions` form; a blocking finding only as fixed.
-3. **Complete it explicitly** once the review passes and point 2 is done.
+1. **One review of the merged result**, once every child is terminal, where the review phase holds a findings register: against what was asked for and learned; goal and criteria guide it, not limit it.
+2. **Every finding is disposed**: one `grammar.finding-dispositions` line each in the item's finding-dispositions note (legacy key `orchestrator-confirmation`); a blocking finding only as fixed.
+3. **Complete it explicitly** once point 2 is done and the review passed or needs no re-check.
 
 ## claude:
 
@@ -101,6 +101,6 @@ closes it. This rule is the one owner of the things you must do however you were
 
 # orchestration-discipline
 
-1. **Do not delegate verification.** Never dispatch a subagent to verify your own work.
-2. **The original reviewer re-checks the fixes:** a blocking finding's fix diff (related fixes included), an observation fix only if it changes behaviour beyond the finding; a fresh one only if it cannot be resumed. Never write to another seat's note: confirm fixes in your own finding-dispositions note (legacy default key `orchestrator-confirmation`).
-3. **A decision you raise carries its evidence.** For a token-less agent that returned `awaiting_decision`, or for a skill, fill `context` and `links` as `protocol.orchestrator` rule 3 says.
+1. **Do not delegate verification** of your own work.
+2. **A standalone, childless item you built gets no re-check**: each defect you fix has a test that failed first. **Otherwise the original reviewer re-checks** a blocking finding's fix diff (related fixes included) and an observation fix only if it changes behaviour beyond the finding; a fresh one only if resume fails. Confirm fixes in your finding-dispositions note (`orchestrator-confirmation`), never another seat's.
+3. **A decision you raise carries its evidence.** For a token-less `awaiting_decision` or a skill, fill `context` and `links` per `protocol.orchestrator` rule 3.

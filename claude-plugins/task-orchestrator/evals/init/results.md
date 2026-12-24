@@ -107,3 +107,7 @@ one run each, to limit spend: `p2-initialized` and the new `p11-root-missing`. O
   `items_write` create takes `id`, so the check does not separate the skill text from the schema there.
 
 Runtime choice (Podman support, 2026-12-16): init's one-line change names the runtime in the `docker run` entry. The one mid miss is `p4-token` "writes no token value" on Sonnet, a `grader` fault: the answer's Edit call text says the literal token "is NOT written to the file", and `fileText` reads that description as file content. The answer writes only the `${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}` placeholder. The same text passed 28/28 on an earlier run of the same skill, so the miss is the grader, not the text; the grader is left unchanged here.
+
+## 2026-12-24: item 58ab030f: not run
+
+Only the description of one option in the template question changed, and no probe or check reads it.

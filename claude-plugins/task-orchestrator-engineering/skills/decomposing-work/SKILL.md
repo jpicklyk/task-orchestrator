@@ -1,6 +1,6 @@
 ---
 name: decomposing-work
-description: "How big one pull request of a code change should be, one per story. Use when dividing a code change into stories, when a proposed story looks too big or too small, or when asked whether code work should ship as one pull request or several."
+description: "How big one pull request of a code change should be. Use when dividing a code change into stories, when a proposed story looks too big or too small, or when asked whether code work should ship as one pull request or several."
 user-invocable: false
 ---
 
@@ -10,11 +10,11 @@ This skill is about code: how big each story of a change is, and in what order t
 
 ## One story, one pull request
 
-A story is one implementer's unit, and it ships as its own pull request: one branch, one set of acceptance criteria, one review, one merge. A feature never has a pull request of its own.
+A story is one implementer's unit, and it ships as its own pull request: one branch, one set of acceptance criteria, one review, one merge. A feature whose work is one result has no story and ships as one pull request; a feature with several stories has none of its own.
 
-So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
+So the question "one pull request or several?" is the question "one result, or several stories?". Changes that must reach the main line together are never divided. That changes could land separately is not by itself a reason to divide them: every story pays again for its own branch, review and CI run, and for a builder that has to read the project from the start.
 
-Start from one story and divide only for a reason below. A part that cannot start until another part is built is the rest of that story, not a second one, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both and neither needs a check of its own first, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
+Start with no story and divide only for a reason below. A part that cannot start until another part is built is the rest of the same work, not a second story, and this holds for a whole new application, screens and reports included, because its parts serve one purpose: the builder that keeps the whole in view works faster and misreads less than one that joins half way. So test every edge between two stories before you record it: when one builder can hold both and neither needs a check of its own first, merge them. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
 ## How big a story is
 
@@ -25,7 +25,7 @@ Start from one story and divide only for a reason below. A part that cannot star
 - one change is risky enough to need its own check, or to be reverted without the rest;
 - a mechanical diff is large enough to bury a behaviour change for the reader of the pull request.
 
-**Make one story when**
+**Do not divide when**
 - one part cannot be green on the main line without the other;
 - they are several small changes to one area, such as fixes to one screen or module, that one reviewer can judge together;
 - the fixed cost of a story (planning, records, review, tests, a CI run) exceeds the work, and a related story can take it in;

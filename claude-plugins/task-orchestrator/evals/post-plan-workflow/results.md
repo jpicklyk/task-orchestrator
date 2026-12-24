@@ -94,3 +94,14 @@ tool schemas as above, 3 runs per scenario.
 
 The with-skill misses were not read by hand: each is one check of 72 or 111 on one model, in both texts alike, with
 the same scenarios untouched by the change.
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medium effort, `mid` `p1`, `p6`, `p8`, `p9`.
+
+| side | Sonnet | Opus |
+| --- | --- | --- |
+| before | 15/15 | 14/15 |
+| after | 15/15 | 14/15 |
+
+Opus misses `p6-rules-missing` (one agent per item) on both sides. No probe holds a one-result plan, so that route is not measured here. `p2` to `p5`, `p7`, `early` and `compact-noskill` not run.

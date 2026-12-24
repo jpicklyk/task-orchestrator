@@ -1,3 +1,3 @@
 ## Post-plan step — before implementation
 
-The plan has been approved (`plan_approval: dispatch`). Invoke the `task-orchestrator:post-plan-workflow` skill before implementing: it materializes the plan as MCP items and dispatches them, so the work is tracked and gated from the start.
+The plan has been approved (`plan_approval: dispatch`). Invoke the `task-orchestrator:post-plan-workflow` skill before implementing: it materializes the plan as MCP items and dispatches them (a one-result plan is built by this session), so the work is tracked and gated from the start.

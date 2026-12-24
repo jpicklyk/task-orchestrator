@@ -83,5 +83,5 @@ Say, in a few lines: the root's name and id, the connection, and the recorded te
 
 Two things put that config behind:
 
-- Its template's recorded version is lower than the shipped one: `software-delivery` 3 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
+- Its template's recorded version is lower than the shipped one: `software-delivery` 4 (both variants), `light-tracking` 1, `knowledge-base` 1. Read no template file for this.
 - It names a dead skill: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead.

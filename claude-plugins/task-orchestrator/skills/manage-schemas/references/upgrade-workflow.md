@@ -8,7 +8,7 @@ Read `extensions.claude-code.template` (`name`, `version`, `variant`). The shipp
 
 **Dead skill names**, in every `skill`, `skills` and seat `skills` value: a `<plugin>:<skill>` name whose plugin has other skills available in this session while this one is not. A served rule key, or a name from a plugin that is not installed, is not dead. Offer to remove those names only, wherever they appear. A note left with no skill loses its `skill` key and any `skill_mode`; a seat's list may become `[]`.
 
-**Template changes**, when the recorded version is lower than the shipped one and [the list below](#what-version-3-changed) covers it: for each listed value, compare the file's decoded value.
+**Template changes**, when the recorded version is lower than the shipped one and [the lists below](#what-each-version-changed) cover it: for each listed value, compare the file's decoded value.
 
 | The file's value | Hunk |
 |---|---|
@@ -24,9 +24,28 @@ Show the exact hunks and ask with `AskUserQuestion` which to apply. Apply only t
 
 Then run the SKILL.md Step 4 validate, push and `repin` offer.
 
-## What version 3 changed
+## What each version changed
 
-Old values of `software-delivery` version 2. The new values are in the shipped template.
+Each list holds the values of the version before it; a file value equal to any of them is an old value. The new values are in the shipped template.
+
+### Version 4
+
+Old values of `software-delivery` version 3, both variants:
+
+```yaml
+feature.default_traits: [delegated, session-tracked, reviewed]
+feature.feature-summary.guidance: "Start with the user's request in their own words, or a pointer to where it is kept: the review judges the result against it. Then the goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
+feature.work-breakdown.guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`."
+traits.reviewed.description: "Adds the review record: the findings register, the finding dispositions and the fix-cycle rulings."
+traits.reviewed.applies_when: "name it in a type's default_traits."
+traits.reviewed.notes.amendments.seat: planner
+```
+
+The reviewer seat moved from the `feature` type to the shipped `feature-review` trait with the same values: removing `feature.seats`, changing `feature.default_traits` and adding the trait are one hunk, applied whole or not at all. A `feature.seats` or `traits.reviewed` value the user changed is theirs: carry it to the new trait. `traits.reviewed` goes when nothing else names it. Before a `repin`, add `feature-review` to each open feature it applies to, or that feature loses its review.
+
+### Version 3
+
+Old values of `software-delivery` version 2.
 
 ```yaml
 # variants base and engineering-skills

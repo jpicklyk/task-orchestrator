@@ -104,3 +104,14 @@ Misses, read by hand, all without the skill:
 | 2026-12-12 | 62a7649d0 | compact-injected | 3 | 12/12 | 12/12 |
 
 No change. No probe asks for the contended-resource handling itself.
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medium effort, `mid` `p1`, `p4`; `compact-injected` `p5`, `p6`.
+
+| side | Sonnet | Opus |
+| --- | --- | --- |
+| before | 9/9 | 9/9 |
+| after | 9/9 | 9/9 |
+
+`p2`, `p3`, `early` and `compact-noskill` not run: the change does not reach them.

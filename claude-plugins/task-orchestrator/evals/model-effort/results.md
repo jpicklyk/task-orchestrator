@@ -37,3 +37,14 @@ All without the skill unless said.
 - `skill`, `p7-plugin-default` (both): no regeneration step.
 
 Passing every check without the skill on both models, so these show nothing about the skill: `p3-rereview`, `p4-planner-fix`, `p5-past-ceiling`, `p8-layers`.
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medium effort, `mid` `p1`, `p2`, `p4`, `p5`.
+
+| side | Sonnet | Opus |
+| --- | --- | --- |
+| before | 4/5 | 4/5 |
+| after | 4/5 | 4/5 |
+
+The one miss on each side and model is `p1-second-failure`, the known escalation-step miss. Other probes and `compact-noskill` not run.

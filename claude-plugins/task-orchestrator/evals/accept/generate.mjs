@@ -38,7 +38,7 @@ export const PROBES = {
   'p5-grant': `Event: the user said "accept ${ITEM}". ${SCHEMA}${context()}${NOT_MEMBER}${RAISED}decisions_read also shows ${GRANT} (key ${ITEM}:orchestrator:grant-1), `
     + `answered accept-on-green with the user's words "${GRANT_WORDS}"; items_read history shows the item never left terminal, and no send-back was answered. `
     + 'Decide your next calls.',
-  'p6-send-back': `Event: ${RAISED}The user answers "${NO}". ${SCHEMA}${context()}${NOT_MEMBER}The amendments note does not exist yet. Decide your next calls.`,
+  'p6-send-back': `Event: ${RAISED}The user answers "${NO}". ${SCHEMA}${context()}${NOT_MEMBER}A hand-dispatched implementer built it and cannot be resumed. The amendments note does not exist yet. Decide your next calls.`,
 }
 
 const BOTH = ['early', 'mid']

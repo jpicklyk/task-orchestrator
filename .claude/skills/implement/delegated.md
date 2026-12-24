@@ -2,9 +2,9 @@
 
 Read by the orchestrator on one Delegated-tier item (not a batch), once front door Step 1 is done; this file is the whole Delegated path.
 
-One implementer subagent does the work on a working branch, an optional separate test author
-writes the tests, and a separate review agent reviews. run-wave does not run a single Delegated
-item: every dispatch below is by hand. Front-door sections are cited by name ("Envelope", "Base
+You build the item yourself on a working branch, with no implementer agent. An optional separate
+test author writes the tests, and a separate review agent reviews. run-wave does not run a single
+Delegated item: every dispatch below is by hand. Front-door sections are cited by name ("Envelope", "Base
 freshness", "Verification command", "CHANGELOG bullet", "Live-owed check", "Planning rules",
 "Arbitration — Red Author-Authored Tests", "Merge gate", "After merge", "Retrospective").
 
@@ -12,8 +12,7 @@ freshness", "Verification command", "CHANGELOG bullet", "Live-owed check", "Plan
 
 ## Step 2 — Prepare the Branch and Worktree
 
-Run front door "Base freshness" first. The orchestrator creates the branch on the main checkout,
-and the subagent works against it (no worktree):
+Run front door "Base freshness" first. Create the branch on the main checkout (no worktree):
 
 ```bash
 git checkout -b <branch-name>
@@ -59,60 +58,28 @@ Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps
 |---|---|---|
 | Pinned self-check (compile only, `run-profile.json` `compile-self-check`), once before committing | every writer seat | seat, through the helper |
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
-| Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
+| Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | builder |
 | Orchestrator `verify` entries (front door "Verification command") | once, after the last writer commits, before the reviewer | orchestrator |
-| Bug-fix regression test, red then green (test first) | before the fix, then after it | implementer |
+| Bug-fix regression test, red then green (test first) | before the fix, then after it | builder |
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
-Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow
-`/task-orchestrator:orchestrate` (return formats, UUID inclusion). Delegate to one
-implementation subagent, or implement directly; the subagent works on the working branch.
+Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes, and
+follow the `rules` of its implementer seat (`seats[]`). Before committing, run the
+`run-profile.json` `verify` entries whose `seats` list `implementer`.
 
-**Test-file ownership boundary.** Rule `test-file-ownership`; the template's `src/test/**` lines
-are its point 1.
+**Test-file ownership boundary.** Rule `test-file-ownership`. On an item carrying
+`needs-test-author`, create or modify nothing under `src/test/**`. On any other, you own the tests
+your change needs (decision 0023).
 
-**Implementer dispatch (by hand).** Paste the `run-profile.json` `verify` entries whose `seats`
-list `implementer`, `<worktree>` substituted (per `orchestrate` "Hand-dispatched seats carry the
-project's verify commands"):
+**Model and effort** of a dispatched seat: `task-orchestrator:orchestrate` "Dispatching an item's
+phase owner".
 
-```
-Agent(
-  prompt="""
-  Item: <full UUID> (<short>). Implement its work phase as its queue notes
-  (<acceptance-criteria and any task-scope | diagnosis | specification>) describe, and fill the work-phase notes your seat owns.
-  Working directory: <absolute path of the checkout>
-  Branch (already checked out): <branch-name>
-  Scope (modify ONLY these files): <explicit list>
-  <Item carrying needs-test-author:> Do NOT create or modify any file under src/test/**; if your
-  change surfaces a needed test update, report it in your return; never edit the test yourself.
-  <Any other item:> You own the test files your change needs, new or existing (and any its planning
-  note names): write, run and commit them with the change (decision 0023; on a bug fix, test first).
-
-  Before committing, run exactly: <the pasted verify command(s)>
-  Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most
-  3 runs in total; still red: commit nothing and report the error verbatim.
-  Do NOT run :current:test or :current:ktlintCheck; the orchestrator runs the suite.
-  Commit as rules `protocol.commit` (the commit form) and `commit-message` (the message parts) say (docs_read get, kind rule): by pathspec,
-  `git commit --only -- <your paths>`, then verify with `git show --stat HEAD`.
-  """,
-  description="implementer:<short> [<model>/<effort>]",
-  model="<dispatch.model, else the implementation class>",
-  effort="<dispatch.effort, else the implementation class>",
-  subagent_type="<dispatch.agent when the item's resolved profile names one, else general-purpose>"
-)
-```
-
-**Model and effort.** Follow `task-orchestrator:orchestrate` "Dispatching an item's phase owner".
-A fix after a failed test or review runs on a fresh agent at the raised effort (run-wave
-`references/post-run.md` "Fix cycle after a Fail").
-
-**Contract-change sweep discipline (orchestrator-owned, after the implementer returns and before
-build verification).** Follow rule `contract-change-sweep` with the `contract-change-sweep` skill, and declare each repair SHA in the
+**Contract-change sweep discipline (after your build commit and before build verification).** Follow rule `contract-change-sweep` with the `contract-change-sweep` skill, and declare each repair SHA in the
 review handoff. When a fix changes shipped behaviour after docs were written, grep the changed docs for claims
 about the old behaviour and fix or route each hit (dispositions as rule `planning-sweeps` point 3).
 
 **SHA capture and disjointness (whenever `needs-test-author` applies).** Capture HEAD before and
-after the implementer's dispatch, and again around the test author's (Step 4b), then run rule
+after your build commits, and again around the test author's (Step 4b), then run rule
 `test-file-ownership` point 3 on the two ranges:
 
 ```bash
@@ -122,15 +89,14 @@ git -C <checkout> diff <test-pre-sha>..<test-post-sha> --name-only # author rang
 
 A violation is reverted (`git -C <checkout> revert` the offending commit, or a targeted
 `git checkout` of the crossed-boundary file back to the prior SHA) and recorded in the item's
-`orchestrator-confirmation` (the orchestrator never writes `implementation-notes`) — do not
-silently keep a cross-ownership commit.
+`orchestrator-confirmation` — do not silently keep a cross-ownership commit.
 
 ---
 
 ### Step 4b — Test Authoring
 
 Applies only to items carrying `needs-test-author`. One additional **sequential** dispatch on the
-same branch, after the implementer's commit lands and before build verification, so the author
+same branch, after your build commit and before build verification, so the author
 compiles against the real implemented surface. The planning seat already froze `test-plan`; the
 test author writes test code and fills `test-manifest`, and never re-opens `test-plan`.
 
@@ -172,8 +138,8 @@ author wrote goes to front door "Arbitration — Red Author-Authored Tests".
 
 **Build verification (orchestrator-owned).** After the last writer seat commits, confirm a clean
 tree (`git -C <checkout> status`) and run front door "Verification command" once on the branch's
-checkout. A failure means the change broke something: send a fix to a fresh implementer before
-continuing, and never retry until green, since a retry hides a real bug. A red author-authored
+checkout. A failure means the change broke something: fix it before continuing, and never retry
+until green, since a retry hides a real bug. A red author-authored
 test is not a build failure (front door "Arbitration — Red Author-Authored Tests").
 
 Then:
@@ -183,10 +149,10 @@ Then:
    logged via `/task-orchestrator:create-item` before moving on. Do not discard findings.
 2. **CHANGELOG bullet**, committed with the change, written here so the reviewer sees it: front
    door "CHANGELOG bullet".
-3. Fill all work-phase notes the orchestrator owns, following their guidance text
+3. Fill the work-phase notes, the implementer's included, following their guidance text
    (`items_read` `schema`, `fields: ["guidance"]`), with what downstream agents need to know.
 4. **Live-owed check** - front door "Live-owed check".
-5. **Advance out of work** once the agent has returned and the notes are filled (with
+5. **Advance out of work** once the notes are filled (with
    `has-pull-request`, open the draft per rule `pull-request` first; its `pr-draft` note gates this
    advance): `trigger: "start"` when the schema has a review phase; with none, the item stays in work (front
    door "Merge gate", Final `complete`). Step 5 reads `newRole`.
@@ -196,8 +162,7 @@ Then:
 ## Step 5 — Review Phase
 
 - **No review phase** (still in work): go to Step 6.
-- **`newRole` is `review`:** dispatch a **separate** review agent. The agent that implemented the
-  code must not review its own work.
+- **`newRole` is `review`:** dispatch a **separate** review agent; you do not review what you built.
 
 **Before dispatching the reviewer**, record the Step 4c build run as the `Verified:` line of the
 item's `session-tracking`, in the form rule `grammar.closure-record` gives
@@ -239,11 +204,11 @@ the item's review profile (Step 4 "Model and effort"), and `subagent_type` its `
 |---------|--------|
 | **Pass** | Proceed to Step 6 |
 | **Pass with observations** | Dispose each observation (below), then proceed to Step 6 |
-| **Fail — blocking issues** | Run the fix pass without asking: a fresh implementer or test author given the blocking findings, then the original reviewer re-checks the fix diff. Report to the user with the full findings only when that re-review fails again or a fix needs a scope or design ruling. |
+| **Fail — blocking issues** | Without asking, fix the findings and related bugs yourself, in one pass (a test author's tests: resume it). Re-check per rule `orchestration-discipline` point 2. Report to the user with the full findings only when a re-check fails or a fix needs a scope or design ruling. |
 
 **Dispositions.** Before advancing, write the item's `orchestrator-confirmation` per its guidance
-and run-wave `references/post-run.md` Step 5 "Observation triage"; a `fixed` finding goes to a
-fresh implementer or test author given the finding ids.
+and run-wave `references/post-run.md` Step 5 "Observation triage"; fix a `fixed` finding the same
+way.
 
 Review failures surface issues that may indicate systemic problems worth learning
 from. Automatically retrying hides these signals.
@@ -257,10 +222,10 @@ from. Automatically retrying hides these signals.
    subagent made despite stop-boundary instructions is flagged here — inspect its scope before it
    rides into the squash-merge (a subagent commit lacks the co-author trailer; reconcile at merge
    time). On items carrying `needs-test-author`, check each commit's file list for
-   cross-ownership: an implementer commit touching `src/test/**`, or a test-author commit touching
+   cross-ownership: a build commit touching `src/test/**`, or a test-author commit touching
    `src/main/**`, is flagged even if it slipped past the Step 4 disjointness check.
-1. Confirm the branch is committed (the subagent committed; anything the orchestrator adds uses
-   front door "Merge gate" Commit form), then run its CHANGELOG check and Docs line.
+1. Confirm the branch is committed (front door "Merge gate" Commit form), then run its CHANGELOG
+   check and Docs line.
 2. An item carrying `has-pull-request` marks its draft ready per rule `pull-request`. Any other item
    writes the body with `task-orchestrator-engineering:writing-pull-requests`, then pushes and
    opens the PR:

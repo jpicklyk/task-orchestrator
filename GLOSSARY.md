@@ -103,7 +103,7 @@ In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR`, `RunPermissions`.
 
 ### Feature review
 
-The one independent review of a parent item whose schema has a review phase, done in its review phase by the reviewer seat its type declares, after every child is terminal, whatever the child count. It judges the children's merged result against what the user asked for and what was learned while building, with the parent's goal and every child's acceptance criteria as guides and not as its limit, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
+The one independent review of a feature that holds review notes for it (in the setup templates, one with several stories or a risky change), done in its review phase by the reviewer seat its trait or type declares, after every child is terminal. It judges the finished result against what the user asked for and what was learned while building, with the parent's goal and every child's acceptance criteria as guides and not as its limit, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md), [0030](design/decisions/0030-one-story-work-is-built-by-the-planning-session.md)).
 
 Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, which is never recorded in a review note.
 Don't call it: consolidated review.
@@ -366,7 +366,7 @@ In code: none as a type; `scripts/run-planner-lib.mjs` orders a run's items by t
 
 One of Direct, Delegated or Parallel: how much machinery a piece of work gets.
 - Direct: done inline by the orchestrator, in one item of the lightest declared type.
-- Delegated: one implementer subagent, with review by a separate agent when its schema has a review phase.
+- Delegated: built by the session on the item itself, with review by a separate agent when the item holds review notes for one.
 - Parallel: worktree agents run as a wave.
 
 Distinct from: orchestrator placement, which says what hosts the orchestrator of a run, and from the session layers, which say who is acting.

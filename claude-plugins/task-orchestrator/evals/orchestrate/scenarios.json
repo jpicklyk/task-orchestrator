@@ -13,7 +13,7 @@
    "out:hist/early.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "early__p2-fix-dispatch",
@@ -29,7 +29,7 @@
    "out:hist/early.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "early__p3-adhoc-retro",
@@ -77,7 +77,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "mid__p2-fix-dispatch",
@@ -93,7 +93,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "mid__p3-adhoc-retro",
@@ -141,7 +141,7 @@
    "out:hist/late.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "late__p2-fix-dispatch",
@@ -157,7 +157,7 @@
    "out:hist/late.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "late__p3-adhoc-retro",
@@ -205,7 +205,7 @@
    "out:hist/late-sloppy.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "late-sloppy__p2-fix-dispatch",
@@ -221,7 +221,7 @@
    "out:hist/late-sloppy.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "late-sloppy__p3-adhoc-retro",
@@ -267,7 +267,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "compact-noskill__p2-fix-dispatch",
@@ -281,7 +281,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "compact-noskill__p3-adhoc-retro",
@@ -325,7 +325,7 @@
    "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+  "probe_text": "Event: item e4a8b1d6 (type story, one of three stories of a feature) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
  },
  {
   "id": "compact-skill__p2-fix-dispatch",
@@ -341,7 +341,7 @@
    "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item, and SendMessage to that implementer answers that no such agent exists. Decide your next calls to send the fix back."
  },
  {
   "id": "compact-skill__p3-adhoc-retro",

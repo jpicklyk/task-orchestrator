@@ -48,7 +48,7 @@ First withdraw any decision of the class keyed `<short>:orchestrator:accept-*` t
 
 The card is four lines, each pass or fail. A note is found by its `purpose` in the served schema; a type that marks none is read under the key `review-checklist` (findings-register), `orchestrator-confirmation` (finding-dispositions), `session-tracking` (closure-record) or `amendments` (fix-cycle-rulings). The three formats are the rules `grammar.findings-register`, `grammar.finding-dispositions` and `grammar.closure-record` (`config` `rules`).
 
-1. **Review.** The findings register's verdict is `Pass` or `Pass with observations`. A type with no review-phase note besides the `satisfiedBy` entry has no review phase, and the line passes. A review phase with no register fails.
+1. **Review.** The findings register's verdict is `Pass` or `Pass with observations`, or `Fail` on work no re-check applies to (rule `orchestration-discipline` point 2) with every `B<n>` `fixed` in the dispositions note. A type with no review-phase note besides the `satisfiedBy` entry has no review phase, and the line passes. A review phase with no register fails.
 2. **Findings.** The dispositions note ends `<N> of <N> disposed`, where N covers every finding id of the register. With no finding ids there is nothing to dispose, and the line passes.
 3. **Build.** HEAD is the HEAD of the item's worktree as the run folder's `plan.json` names it, else of the checkout. The closure record's `Verified: <command> green at <sha>` passes when `<sha>` is HEAD. When it is not, run that recorded command once at HEAD and take its result. With no recorded command the line fails; run nothing else.
 4. **Decisions.** Nothing about the item or below it waits for an answer:
@@ -122,7 +122,7 @@ Never send `start` for an item Ship will ship: a terminal item gets no accept st
 The item stays in its role. The orchestrator writes the reason as ruling `A<n>` in the note with `purpose: fix-cycle-rulings` (with none, as a `## Amendment A<n>` section of the item's planning note), token-less, before a fix run opens. Then:
 
 - A run item follows the **Fallback** recipe of [post-run](../run-wave/references/post-run.md), steps 1-6, reseating the implementer base with `reseat --cause carry-in`, whose prompt cites ruling `A<n>`.
-- Any other item gets one hand-dispatched implementer that is given the ruling.
+- Any other item goes back to its builder with the ruling, as `task-orchestrator:orchestrate` says for a fix.
 
 When the fix has landed, run this skill again: the next pass raises under the next `accept-<n>`.
 

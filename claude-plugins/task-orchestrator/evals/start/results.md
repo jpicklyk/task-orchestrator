@@ -273,3 +273,12 @@ was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on t
 | b6-typed-set-up | 2026-12-23 | 77a0f958f | final | claude-opus-5-6 | medium | pass | none |
 | b2-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-opus-5-6 | medium | pass | start |
 | b6-typed-set-up | 2026-12-23 | 77a0f958f | final-rerun | claude-sonnet-5-6 | medium | pass | none |
+| b2-set-up | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | start |
+| b2-set-up | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | start |
+| b9-old-template | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | start |
+
+2026-12-24, item 58ab030f (`one-story after`): `b2` and `b9`, the two cases the template version reaches, 4/4 after.
+Before is the `77a0f958f` rows (the skill is unchanged on `da243f3c9`, other plugin
+text is not), 4/4. `b9` now accepts version 4 as the shipped
+version.

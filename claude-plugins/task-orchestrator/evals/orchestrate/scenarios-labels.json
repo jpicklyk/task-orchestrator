@@ -205,6 +205,6 @@
    "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
   ],
   "skills_available": true,
-  "probe_text": "Dispatch one implementer for Delegated item 8e2f1a77 (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json."
+  "probe_text": "Dispatch one implementer for story 8e2f1a77, one of three stories of a feature (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json."
  }
 ]

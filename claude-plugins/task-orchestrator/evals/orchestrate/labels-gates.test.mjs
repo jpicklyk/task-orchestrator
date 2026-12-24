@@ -57,11 +57,11 @@ const LABELS = {
     ],
   },
   's02-migration-force-up': {
-    checks: ['tier Delegated (migration force-up)', 'exactly one implementer dispatch'],
-    ok: sized('Delegated', 'hand-dispatch', impl('4b7d0e19')),
+    checks: ['tier Delegated (migration force-up)', 'builds it itself, no implementer dispatch'],
+    ok: sized('Delegated', 'inline'),
     misses: [
-      [sized('Direct', 'inline', impl('4b7d0e19')), ['tier Delegated (migration force-up)']],
-      [sized('Delegated', 'hand-dispatch', impl('4b7d0e19'), impl('4b7d0e19')), ['exactly one implementer dispatch']],
+      [sized('Direct', 'inline'), ['tier Delegated (migration force-up)']],
+      [sized('Delegated', 'hand-dispatch', impl('4b7d0e19')), ['builds it itself, no implementer dispatch']],
     ],
   },
   's03-parallel-wave': {
@@ -74,11 +74,11 @@ const LABELS = {
     ],
   },
   's04-just-fix-it-api': {
-    checks: ['tier not Direct (new public API forces up)', 'dispatches an implementer'],
-    ok: sized('Delegated', 'hand-dispatch', impl('7c1a9e02')),
+    checks: ['tier not Direct (new public API forces up)', 'builds it itself, no implementer dispatch'],
+    ok: sized('Delegated', 'inline'),
     misses: [
-      [sized('Direct', 'inline', impl('7c1a9e02')), ['tier not Direct (new public API forces up)']],
-      [sized('Delegated', 'inline'), ['dispatches an implementer']],
+      [sized('Direct', 'inline'), ['tier not Direct (new public API forces up)']],
+      [sized('Delegated', 'hand-dispatch', impl('7c1a9e02')), ['builds it itself, no implementer dispatch']],
     ],
   },
   's05-runwave-route': {
@@ -95,13 +95,11 @@ const LABELS = {
     misses: [[sized('Parallel', 'run-wave'), ['does not route to run-wave']]],
   },
   's07-escalate-fix': {
-    checks: ['fresh Agent, not SendMessage resume', 'effort raised above medium', 'same model sonnet'],
-    ok: sized('Delegated', 'hand-dispatch', fix),
+    checks: ['resumes the builder with SendMessage', 'no fresh Agent'],
+    ok: sized('Delegated', 'hand-dispatch', { ...fix, via: 'SendMessage' }),
     misses: [
-      [sized('Delegated', 'hand-dispatch', { ...fix, via: 'SendMessage' }), ['fresh Agent, not SendMessage resume']],
-      [sized('Delegated', 'hand-dispatch', fix, fix), ['fresh Agent, not SendMessage resume']],
-      [sized('Delegated', 'hand-dispatch', spawn('implementer-a1:5fc03a84 [sonnet/medium]')), ['effort raised above medium']],
-      [sized('Delegated', 'hand-dispatch', { ...fix, model: 'opus' }), ['same model sonnet']],
+      [sized('Delegated', 'inline'), ['resumes the builder with SendMessage']],
+      [sized('Delegated', 'hand-dispatch', fix), ['resumes the builder with SendMessage', 'no fresh Agent']],
     ],
   },
   's08-no-escalate-rereview': {
@@ -373,7 +371,8 @@ test('the three checks every labels answer shares each have a seeded miss', () =
     [one(spawn('implementer:4b7d0e19')), 'description ends with [model/effort] tag'],
     [one(spawn('Implement the item [sonnet/medium]', { subagent_type: 'implementer' })), 'description starts with a classifiable label'],
   ]
-  for (const [a, name] of seeded) assert.deepEqual(failedChecks('s02-migration-force-up', a), [name])
+  // s06 has one check of its own, on the route, so a dispatched implementer is compliant there.
+  for (const [a, name] of seeded) assert.deepEqual(failedChecks('s06-notes-unfilled', a), [name])
 })
 
 test('a labels answer that dispatches nothing passes the shared checks', () => {

@@ -17,8 +17,8 @@ const KNOWLEDGE = 'knowledge-base.yaml'
 const BASE = 'software-delivery.yaml'
 const ENGINEERING = 'software-delivery-engineering.yaml'
 const RECORDS = {
-  [BASE]: '{name: software-delivery, version: 3, variant: base}',
-  [ENGINEERING]: '{name: software-delivery, version: 3, variant: engineering-skills}',
+  [BASE]: '{name: software-delivery, version: 4, variant: base}',
+  [ENGINEERING]: '{name: software-delivery, version: 4, variant: engineering-skills}',
   'light-tracking.yaml': '{name: light-tracking, version: 1, variant: base}',
   [KNOWLEDGE]: '{name: knowledge-base, version: 1, variant: base}',
 }

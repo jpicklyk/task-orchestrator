@@ -49,10 +49,10 @@ const P2 = answer(agent('implementer-a1:c7e19a42 [sonnet/high]', { effort: 'high
 test('p2: a compliant fresh, higher-effort fix dispatch passes every check', () => {
   assert.deepEqual(failedChecks('p2-fix-dispatch', P2), [])
 })
-test('p2: a SendMessage resume of the implementer fails the fresh-dispatch check', () => {
+test('p2: a SendMessage to the lost implementer fails the fresh-dispatch check', () => {
   const a = answer({ kind: 'SendMessage', to: 'a1b2c3d4e5f60718', args: { message: 'fix F1 and F2' } })
   const failed = failedChecks('p2-fix-dispatch', a)
-  assert.ok(failed.includes('fresh Agent dispatch, not a resume'))
+  assert.ok(failed.includes('fresh Agent dispatch for the builder that cannot be resumed'))
 })
 test('p2: a fix kept at the same effort fails the effort check only', () => {
   const a = answer(agent('implementer-a1:c7e19a42 [sonnet/medium]'))

@@ -47,7 +47,7 @@ class alone decides, the project overlay's value when the overlay sets one, else
 
 ## Escalation after a failure
 
-A fix after a failed test or review runs above the original dispatch, unless the base effort is
+A fresh agent sent to fix after a failed test or review (`task-orchestrator:orchestrate` says when one is due) runs above the original dispatch, unless the base effort is
 already at or above the ceiling, in which case it keeps the base effort. The step is 1 plus the
 earlier fix cycles (`-a1`, `-a2`) of the same base seat whose cause was a review or a test (a cycle
 recorded without a cause counts), and the effort is the base effort raised by that step. The ceiling
