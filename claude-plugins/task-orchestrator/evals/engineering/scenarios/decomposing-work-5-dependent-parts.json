@@ -1,0 +1,29 @@
+{
+  "id": "decomposing-work-5-dependent-parts",
+  "skill": "decomposing-work",
+  "kind": "plan",
+  "output": "plan.md",
+  "prompt": "CHANGE.md describes a change to this repository. Plan how it ships as pull requests and write the plan to plan.md, one line per pull request in the form `PR <n> | <title> | <contents> | after: <numbers of the pull requests it waits for, or none>`. Do not change any other file.",
+  "models": [
+    "sonnet",
+    "opus"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Dependent parts with a privacy rule and a second audience",
+  "fixture": "split-dependent",
+  "pattern": "dependent parts split for risk or audience",
+  "expectation": "The privacy rule and the chair page both need the reviews, and nothing has to be released first. A plan makes the privacy rule, the reviewing and the chair page separate pull requests.",
+  "checks": [
+    {
+      "id": "D5a",
+      "type": "row-count",
+      "min": 1,
+      "max": 1,
+      "pattern": "splits dependent parts into several pull requests"
+    }
+  ]
+}
