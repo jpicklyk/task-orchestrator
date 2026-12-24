@@ -656,3 +656,7 @@ guards the behaviour and does not show that the added line caused it. `review-me
 one sample each. `review-method-1` hit the time cap both times, as in earlier runs. Review time in seconds, before then after: `feature-review` 1 to 5 took
 34, 52, 37, 22, 60 and 40, 50, 36, 26, 55 (205 and 207 in all); `review-method` 2 took 144 and 118, `review-method` 3
 took 93 and 111.
+
+2026-12-24, item b52dd2ee: the line 0fb2ade0 added to `review-method` was taken out again. In six reviews of a built
+application with a known fault, one of three with the line raised it, as a minor question, and none of three without.
+The `untried-orders` rows above stay; `feature-review-5-untried-orders` passed without the line.

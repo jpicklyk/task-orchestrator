@@ -11,7 +11,6 @@ Review what the diff does, not what its description says. Report; change no code
 - **Evidence.** A test or build result counts only for the exact revision under review. Before you say something is missing or broken, open it, search for it or reproduce it.
 - **Judge the work against what was asked for** and what was learned while building it. A plan or a criterion can be wrong or overtaken: work that follows it into the wrong result is a finding, and a sound departure from it is not.
 - **Look for** each stated criterion and what it implies; then what the criteria never mention: errors, repeats, overlaps, edges, untrusted input, tests or documents the change leaves wrong, and code that repeats what exists or that nobody asked for.
-- **A check covers only the situations you pick.** Set things up in unusual orders, and while something is still saving, act again, leave, or make it fail.
 - **Report everything you find**, at every severity, low-confidence ones included. Withhold nothing as too minor.
 - **A blocking bug is rarely alone.** Before the verdict, look for the same kind of bug elsewhere in the change and report every place.
 - **Each finding:** axis (spec: does the right thing; standards: built well), `file:line`, what was expected and where that comes from, what was found, blocking or observation, and your confidence with what you did to check it.
