@@ -30,7 +30,7 @@ import { SEAT_SKILLS_PREFIX, SEAT_SKILLS_REQUIRED_PREFIX, BINDING_SOURCE, bindin
 
 // The literal texts frozen by ruling A1 (the amendment is the oracle, not the code).
 const SRC_SCHEMA = 'Binding source: schema.';
-const UNK = 'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
+const UNK = 'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source. If its plugin is installed but no longer has that skill, say that the user can remove it with the /task-orchestrator:manage-schemas upgrade and then repin open items.';
 const ADVISORY = '(advisory: nothing is refused)';
 const SRC_DEFAULT = 'Binding source: plugin default.';
 

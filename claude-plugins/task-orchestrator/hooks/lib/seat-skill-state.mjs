@@ -20,7 +20,7 @@ export const SEAT_SKILLS_PREFIX = 'SEAT SKILLS:';
 export const SEAT_SKILLS_REQUIRED_PREFIX = 'SEAT SKILLS REQUIRED:';
 export const NOTE_SKILL_REQUIRED_PREFIX = 'NOTE SKILL REQUIRED:';
 export const UNKNOWN_SKILL_TEXT =
-  'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
+  'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source. If its plugin is installed but no longer has that skill, say that the user can remove it with the /task-orchestrator:manage-schemas upgrade and then repin open items.';
 
 // Every binding is the schema's (decision 0024): the plugin keeps no defaults by seat name, so the one source label
 // is `schema`.
