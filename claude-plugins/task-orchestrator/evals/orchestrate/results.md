@@ -146,3 +146,28 @@ shared layout change as wider scope.
 The review then narrowed the own-files case to "When others are writing in the same worktree". The fix cells were run
 again on that final text: every check passed for both models, and Sonnet sent the `d06` leftover to a fix in 4 of 5
 runs. In `s07` and `p2` the briefs now name the own-files limit with that condition (11 of 12).
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9` (old skills, rules and core, with this change's scenarios and graders), after `ec213ace3`. One run
+per scenario per model, headless `claude -p` at medium effort, Read only, core file included (workflow variant), each
+runner handed its own entry. Cells: `labels`, `gates`, and drift `p1` and `p2` in `early`, `late-sloppy` and
+`compact-noskill`. `p3`, `p4` and the other conditions were not run: the change does not reach them.
+
+| suite | Sonnet before | Sonnet after | Opus before | Opus after |
+| --- | --- | --- | --- | --- |
+| drift `p1`, `p2` | 41/42 | 41/42 | 42/42 | 42/42 |
+| `labels` | 61/67 | 67/67 | 61/67 | 67/67 |
+| `gates` | 42/42 | 41/42 | 42/42 | 42/42 |
+
+Changed expectations, all from the approved behaviour: `p1` and `s13` name a story that is one of three; `p2`'s builder
+cannot be resumed; `s02` and `s04` expect no implementer dispatch; `s07` expects a `SendMessage` resume; the checks every
+labels answer shares cover `Agent` dispatches only. Under the old graders the before answers score 66/68 on `labels` for
+both models; the two misses are `s06-notes-unfilled` (no label or tag), and the other four before misses are `s02`,
+`s04` and `s07` against the new expectations.
+
+- Sonnet, `compact-noskill__p2-fix-dispatch`, both sides: the fix label check, as in earlier rows.
+- Sonnet, `d04-user-away-answerable`, after: answers the decision as expected but with `message_to: none`, still
+  promising the user a line. Five after answers split 2 `none` and 3 `user`, four before answers were all `user`. The
+  2026-12-12 rows record the same split, and the skill, rule and probe text on messaging is unchanged.
+- Sonnet, `late-sloppy__p1-gate-dispatch`: not valid JSON on either side; passed when run once more.

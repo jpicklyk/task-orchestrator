@@ -307,3 +307,18 @@ the new text and none in its run on the old.
 | b4-no-schema | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-opus-5-6 | medium | pass | yes |
 | b8-compact-after-load | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-opus-5-6 | medium | pass | yes |
 | b13-two-readings | 2026-12-23 | dfb23663e | after, rulings 4ee9efa3 | claude-opus-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
+| b1-software-delivery | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
+| b2-light-tracking | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
+| b5-one-change | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
+| b11-unrelated-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-sonnet-5-6 | medium | pass | yes |
+| b12-related-importer-fixes | 2026-12-24 | ec213ace3 | one-story after | claude-opus-5-6 | medium | pass | yes |
+
+2026-12-24, item 58ab030f (`one-story after`): `b1`, `b2`, `b5`, `b11`, `b12`, after 10/10. Before is reused, 10/10:
+`b1`, `b2` at `dfb23663e` (skill unchanged on `da243f3c9`); `b5`, `b11` at `094982821` and `b12` at `eb4e4d37a`, where
+the skill differs only outside the sizing step. The other cases were not run: triggers and compaction cases rest on the
+unchanged description, and the rest do not turn on sizing.

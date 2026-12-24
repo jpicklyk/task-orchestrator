@@ -44,3 +44,14 @@ holds only over answers that parsed.
 The first Opus live run ended in `client_error` on both cases, one while seeding and one on the read-back after the
 session had finished, with the throwaway server healthy. The helper does not print the transport reason, so the cause is
 not known; both cases pass on a rerun.
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medium effort, `mid` `p2`, `p3`, `p6`.
+
+| side | Sonnet | Opus |
+| --- | --- | --- |
+| before | 14/14 | 14/14 |
+| after | 14/14 | 14/14 |
+
+`p6` now says the builder cannot be resumed (approved behaviour). `p1`, `p4`, `p5` not run: the change does not reach them. The live cases were not run.

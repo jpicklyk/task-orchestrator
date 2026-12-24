@@ -97,3 +97,14 @@ Before is `ede9b4e0c`, after is `a42cbf503`, one run per scenario and model.
 
 Audit and validate case folders: mean score was no lower after than before for either model, `pending/` cases aside.
 Failures on both sides are the same kind, led by `audit-clean-config`.
+
+## 2026-12-24: one-result work is built by the session (item 58ab030f)
+
+Before is `da243f3c9`, after `ec213ace3`, one run per scenario and model at medium effort, `mid` `p9-upgrade`.
+
+| side | Sonnet | Opus |
+| --- | --- | --- |
+| before | 3/3 | 3/3 |
+| after | 3/3 | 3/3 |
+
+The other probes and the audit and validate case folders were not run: they read none of the changed text beyond one guidance sentence. `compact-noskill` reads no skill file.
