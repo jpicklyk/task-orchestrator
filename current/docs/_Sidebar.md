@@ -3,6 +3,7 @@
 **Getting Started**
 - [Home](Home.md)
 - [Quick Start](quick-start.md)
+- [Getting the Most out of TO](getting-the-most.md)
 - [Bare MCP](integration-guides/bare-mcp.md)
 
 **Using the tools**
