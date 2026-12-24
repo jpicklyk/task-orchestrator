@@ -11,7 +11,7 @@ One-story work is a `feature` item with no child stories. The planning session b
 - **No re-check for a standalone, childless item the orchestrator built** (no parent feature, no stories). Each fixed defect has a test that failed first. Other work keeps the reviewer's re-check.
 - **A builder's brief** carries ids, paths, rules and the report form, and no testing or polish advice of the orchestrator's own.
 
-This supersedes, in [0025](0025-feature-review-and-self-reviewed-stories.md): that every feature with a review phase is reviewed, one story or many; that a story is the only unit of building; and the re-check for one-story work. The rest of 0025 stands.
+This supersedes, in [0025](0025-feature-review-and-self-reviewed-stories.md): that every feature with a review phase is reviewed, one story or many; that a story is the only unit of building; and the re-check for one-story work. The rest of 0025 stands. It also supersedes, in [0027](0027-pull-request-lifecycle-rides-the-item-gates.md), that a pull request never belongs to a feature: a feature with no stories has its own.
 
 ## Context
 
