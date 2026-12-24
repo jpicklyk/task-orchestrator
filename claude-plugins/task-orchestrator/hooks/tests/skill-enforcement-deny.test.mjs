@@ -27,7 +27,7 @@ import { NOTE_SKILL_REQUIRED_PREFIX } from '../lib/seat-skill-state.mjs';
 
 // The literal texts frozen by ruling A1 (the amendment is the oracle, not the code).
 const SRC_SCHEMA = 'Binding source: schema.';
-const UNK = 'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
+const UNK = 'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source. If its plugin is installed but no longer has that skill, say that the user can remove it with the /task-orchestrator:manage-schemas upgrade and then repin open items.';
 
 const SE = fileURLToPath(new URL('../skill-enforcement.mjs', import.meta.url));
 const RECORD = fileURLToPath(new URL('../skill-record.mjs', import.meta.url));

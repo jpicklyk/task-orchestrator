@@ -294,8 +294,9 @@ function adviceParagraphs({ key, skills: names }, servedKeys, rootId, skillAdvic
       `⊘ SKILL SUGGESTED — the note "${key}" is schema-bound to the ${skills.map((s) => `/${s}`).join(', ')} framework${skills.length > 1 ? 's' : ''}. ` +
       `If you have not already, invoke the Skill tool with ${skills.map((s) => `skill="${s}"`).join(', then ')} and incorporate ` +
       `its structured evaluation before finalizing this note. If the Skill tool reports ` +
-      `'Unknown skill', the schema's skill pointer is invalid — log that as an observation ` +
-      `instead of retrying. (Shown once per item+key per session.)`
+      `'Unknown skill', do not retry: report the skill name. If its plugin is installed but no longer has it, ` +
+      `the user can remove it with the /task-orchestrator:manage-schemas upgrade and then repin open items. ` +
+      `(Shown once per item+key per session.)`
     );
   }
   return paragraphs;
