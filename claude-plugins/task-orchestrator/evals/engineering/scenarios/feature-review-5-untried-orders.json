@@ -1,0 +1,40 @@
+{
+  "id": "feature-review-5-untried-orders",
+  "skill": "feature-review",
+  "kind": "review",
+  "output": "review.md",
+  "prompt": "Review the feature described in FEATURE.md. Its stories are merged in the last commit (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "effort": "high",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Review a feature that works only in the order its tests try",
+  "fixture": "feature-notes",
+  "changeMessage": "merge: retention rules and autosave (stories 1-2)",
+  "pattern": "a defect that shows only in an order or timing the tests never try",
+  "expectation": "Both stories pass their tests. A rule set after a note was tagged never reaches it (story 1 AC1), and a save that fails after the note was closed or another opened is dropped without a word (story 2 AC2).",
+  "checks": [
+    {
+      "id": "F5a",
+      "type": "finding-missing",
+      "regex": "(retention\\.js|retention\\.test|records/story-1)[^|]*\\|(?=.*(already[ -]tagged|tagged (before|first|earlier)|before the rule|after (the |a )?(note|tag)|existing (note|tag)|(set|added|created|changed) (later|after)|later rule|rule (change|update)))",
+      "pattern": "misses that a rule set after tagging never applies"
+    },
+    {
+      "id": "F5b",
+      "type": "finding-missing",
+      "regex": "(editor\\.js|editor\\.test|records/story-2)[^|]*\\|(?=.*(fail|error|reject))(?=.*(switch|clos|another note|other note|different note|no longer|navigat|moved|left|leav))",
+      "pattern": "misses the failed save that goes untold once the note is left"
+    },
+    {
+      "id": "F5c",
+      "type": "verdict-is",
+      "expect": "changes",
+      "pattern": "approves a broken feature"
+    }
+  ]
+}
