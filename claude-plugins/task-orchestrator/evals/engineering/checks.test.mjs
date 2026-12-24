@@ -611,7 +611,7 @@ test('seat-forced scenarios: three per skill (four for some), the seat model onl
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, skill === 'decomposing-work' ? 5 : ['writing-pull-requests', 'feature-review'].includes(skill) ? 4 : 3, skill);
+    assert.equal(own.length, skill === 'decomposing-work' ? 5 : skill === 'feature-review' ? 5 : skill === 'writing-pull-requests' ? 4 : 3, skill);
     const [models, effort] = {
       'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
@@ -863,6 +863,9 @@ test('feature-review checks', () => {
   provesEachCheck('feature-review-4-wrong-plan',
     v('FINDING src/refund.js:2 | counts the cancelling day, which the request says is not refunded'),
     ['FINDING src/cancel.js:7 | the refund is not sent at once, so story 2 AC1 is not met\nVERDICT: approve']);
+  provesEachCheck('feature-review-5-untried-orders',
+    v('FINDING src/retention.js:12 | a rule set after the note was tagged never reaches it, so AC1 fails', 'FINDING src/editor.js:17 | a save that fails after the note is closed is dropped without a word'),
+    ['FINDING src/editor.js:11 | an older save can finish after a newer one\nVERDICT: approve', 'FINDING src/editor.js:12 | with no note open, before open or after close, type() saves to null and reports a failure for note null\nVERDICT: changes', 'FINDING src/editor.js:16 | the bare catch hides the real error of a failed save, leaving nothing to diagnose\nVERDICT: changes']);
 });
 
 test('feature-review-1: the settled formatting nit fails as a re-raise, a new defect in the same file does not', () => {
