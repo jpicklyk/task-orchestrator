@@ -38,7 +38,7 @@ feature.feature-summary.guidance: "Start with the user's request in their own wo
 feature.work-breakdown.guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`."
 ```
 
-The reviewer seat moved from the `feature` type to the shipped `feature-review` trait: removing `feature.seats`, changing `feature.default_traits` and adding the trait are one hunk, applied whole or not at all. Before a `repin`, add `feature-review` to each open feature it applies to, or that feature loses its review.
+The reviewer seat moved from the `feature` type to the shipped `feature-review` trait with the same values: removing `feature.seats`, changing `feature.default_traits` and adding the trait are one hunk, applied whole or not at all. A `feature.seats` or `traits.reviewed` value the user changed is theirs: carry it to the new trait. `traits.reviewed` goes when nothing else names it. Before a `repin`, add `feature-review` to each open feature it applies to, or that feature loses its review.
 
 ### Version 3
 

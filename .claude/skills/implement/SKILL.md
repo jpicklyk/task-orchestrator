@@ -79,8 +79,8 @@ Delegated with ≥2 ready items, or Parallel → run `/task-orchestrator:run-wav
 
 If the item's type has no schema, give it `quick-fix` for Direct tier; for Delegated/Parallel the `default` schema (when configured) catches it.
 
-**Traits, before any dispatch.** Apply the item's traits per rule `trait-selection` before the
-first dispatch:
+**Traits, first.** Apply the item's traits per rule `trait-selection` before the first edit or
+dispatch:
 
 ```to-call
 {"tool":"items_write","op":"update","args":{"id":"4b7d0e19","traits":["delegated"]}}

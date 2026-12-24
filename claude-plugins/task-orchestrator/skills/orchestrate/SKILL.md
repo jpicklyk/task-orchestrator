@@ -41,14 +41,14 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 | Item | one item of the lightest declared type that fits, created before the first edit | the item's own type | the item's own type |
 | Plan mode | skip | optional | required |
 | Queue notes | those its type requires (the light type has none) | fill per schema | fill per schema |
-| Implementation | orchestrator inline, no subagent, no delegation metadata | this session, on the item; no implementer agent | parallel worktree agents, each building, testing and self-reviewing its child |
+| Implementation | orchestrator inline, no subagent, no delegation metadata | this session | parallel worktree agents, each building, testing and self-reviewing its child |
 | Review | inline (orchestrator) | separate agent, only when the item holds review notes for one | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
 
 A force-down to Direct whose natural type declares seats or required queue notes takes the lightest declared type instead: no seats and no required queue note, `default` where declared; with none that light, the lightest one, its notes filled inline.
 
-Review applies only when the item holds review notes a reviewer seat owns; an acceptance note alone needs no reviewer. Detect it from the `schema[]` entries of `items_read` `context` with `role: review` and `seat: reviewer`; with none, skip review dispatch. A builder's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, where the parent holds review notes (the trait that brings them says when).
+Review applies only when a `schema[]` entry of `items_read` `context` with `role: review` has a `seat` other than `orchestrator` (an acceptance note alone needs no reviewer); with none, skip review dispatch. A builder's self-review is its own check, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, where the parent holds review notes (the trait that brings them says when).
 
-**One result, one builder.** When the work at hand is one result (one item with no children), it gets no child and no building agent: this session builds it on the item, whatever its tier or file count. An independent seat (a reviewer, a test author) is still a separate agent.
+**One result, one builder.** When the work at hand is one result (one item with no children), it gets no child and no building agent: this session builds it on the item, whatever its tier or file count. The session follows the `rules` of a work-phase seat (`items_read` `schema`; a type with no such seat takes its child type's), and before leaving work adds each declared trait whose `appliesWhen` (`config` `effective` `traits`) the change now fits. An independent seat (a reviewer, a test author) is still a separate agent.
 
 **Director mode.** No tier runs inline: Direct and Delegated work becomes ONE background `Agent` (`run_in_background: true`, `model` set) that runs the pipeline above; Parallel work goes to an orchestrator (see [coordinator-tiers.md](../_shared/coordinator-tiers.md)). A background agent dispatched by a director is not in director mode: it runs the tiers above.
 

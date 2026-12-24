@@ -4,11 +4,11 @@
 
 ## Decision
 
-One-story work is a `feature` item with no child stories. The planning session builds it on the feature itself, with no building agent. Its acceptance criteria are in `feature-summary`, and the user's acceptance gate stays.
+One-story work is a `feature` item with no child stories. The planning session builds it on the feature itself, with no building agent. Its acceptance criteria are in `feature-summary`, and the user's acceptance gate stays. A lone bug is built the same way on the bug item, and the templates give it no review, risky or not.
 
 - **The review is a trait, not a default.** The shipped templates bring the feature review, its reviewer seat included, with the `feature-review` trait, whose `applies_when` names a feature with several stories or a risky change: one that handles money, can lose or overwrite stored data, controls access or identity, or migrates data. The risk list lives only there, never in a skill. A one-story feature that is not risky holds only the acceptance note in review.
 - **Fixes.** The session that built the work fixes the findings, and related bugs, itself in one pass. A separate builder is resumed to fix its own story. A fresh agent at raised effort is dispatched only when the builder cannot be resumed or its fix fails again.
-- **No re-check for one-story work the orchestrator built.** Each fixed defect has a test that failed first. A feature with several stories keeps the reviewer's re-check.
+- **No re-check for a standalone, childless item the orchestrator built** (no parent feature, no stories). Each fixed defect has a test that failed first. Other work keeps the reviewer's re-check.
 - **A builder's brief** carries ids, paths, rules and the report form, and no testing or polish advice of the orchestrator's own.
 
 This supersedes, in [0025](0025-feature-review-and-self-reviewed-stories.md): that every feature with a review phase is reviewed, one story or many; that a story is the only unit of building; and the re-check for one-story work. The rest of 0025 stands.
