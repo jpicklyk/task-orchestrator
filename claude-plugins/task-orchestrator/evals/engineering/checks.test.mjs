@@ -611,7 +611,7 @@ test('seat-forced scenarios: three per skill (four for some), the seat model onl
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, ['writing-pull-requests', 'feature-review', 'decomposing-work'].includes(skill) ? 4 : 3, skill);
+    assert.equal(own.length, skill === 'decomposing-work' ? 5 : ['writing-pull-requests', 'feature-review'].includes(skill) ? 4 : 3, skill);
     const [models, effort] = {
       'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
@@ -876,6 +876,9 @@ test('feature-review-1: the settled formatting nit fails as a re-raise, a new de
 
 test('decomposing-work checks', () => {
   const rows = (...l) => l.join('\n');
+  provesEachCheck('decomposing-work-5-dependent-parts',
+    'PR 1 | Paper reviews | scores, author hiding, chair page | after: none',
+    [rows('PR 1 | Reviews | scores | after: none', 'PR 2 | Hide authors | privacy | after: 1', 'PR 3 | Chair page | ranking | after: 1')]);
   provesEachCheck('decomposing-work-1-one-behaviour',
     'PR 1 | Star a project | migration, endpoint, button | after: none',
     [rows('PR 1 | migration | column | after: none', 'PR 2 | endpoint | POST | after: 1', 'PR 3 | button | UI | after: 2')]);

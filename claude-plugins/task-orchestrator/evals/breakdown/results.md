@@ -122,3 +122,9 @@ sizing sentence, not a gain from it. One 9cd8a03c1 row is a container that did n
 unchanged on `da243f3c9`, other plugin text is not), 4/4; after 4/4. Both
 scenario 1 sessions added `feature-review` to the feature, which no check grades. Scenarios 3 to 5 not run: a lifecycle-free cut and skill loading after a
 compaction are not reached by the change.
+| 1-software-delivery | 2026-12-24 | 07824b162 | whole-story after | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-24 | 07824b162 | whole-story after | claude-sonnet-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-24 | 07824b162 | whole-story after | claude-sonnet-5-6 | pass | no | 3 | 0 |
+| 1-software-delivery | 2026-12-24 | 07824b162 | whole-story after | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-24 | 07824b162 | whole-story after | claude-opus-5-6 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-24 | 07824b162 | whole-story after | claude-opus-5-6 | pass | no | 3 | 0 |

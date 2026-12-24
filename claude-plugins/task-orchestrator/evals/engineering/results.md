@@ -618,3 +618,20 @@ unless a repeat is listed. The branch was rebased after the first runs: sha 6927
 
 2026-12-24, item 58ab030f (`one-story after`): `feature-review` (with `review-method`) 4/4 and `decomposing-work` 8/8
 after. Before is the `6a0a32fad` and `0dc400b67` rows, 4/4 and 8/8 (both skills are unchanged on `da243f3c9`).
+| 2026-12-24 | 07824b162+dirty | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-5-dependent-parts | whole-story before, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-before/decomposing-work-5-dependent-parts--sonnet/ |
+| 2026-12-24 | 07824b162+dirty | opus (claude-opus-5-6), effort medium | decomposing-work-5-dependent-parts | whole-story before, load forced; skills used: eng-eval-skill:decomposing-work | fail | splits dependent parts into several pull requests | runs/whole-before/decomposing-work-5-dependent-parts--opus/ |
+| 2026-12-24 | 07824b162 | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-1-one-behaviour | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-1-one-behaviour--sonnet/ |
+| 2026-12-24 | 07824b162 | opus (claude-opus-5-6), effort medium | decomposing-work-1-one-behaviour | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-1-one-behaviour--opus/ |
+| 2026-12-24 | 07824b162 | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-2-rename-and-fee | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-2-rename-and-fee--sonnet/ |
+| 2026-12-24 | 07824b162 | opus (claude-opus-5-6), effort medium | decomposing-work-2-rename-and-fee | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-2-rename-and-fee--opus/ |
+| 2026-12-24 | 07824b162 | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-3-staged-migration | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-3-staged-migration--sonnet/ |
+| 2026-12-24 | 07824b162 | opus (claude-opus-5-6), effort medium | decomposing-work-3-staged-migration | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-3-staged-migration--opus/ |
+| 2026-12-24 | 07824b162 | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-4-related-fixes | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-4-related-fixes--sonnet/ |
+| 2026-12-24 | 07824b162 | opus (claude-opus-5-6), effort medium | decomposing-work-4-related-fixes | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-4-related-fixes--opus/ |
+| 2026-12-24 | 07824b162 | sonnet (claude-sonnet-5-6), effort medium | decomposing-work-5-dependent-parts | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-5-dependent-parts--sonnet/ |
+| 2026-12-24 | 07824b162 | opus (claude-opus-5-6), effort medium | decomposing-work-5-dependent-parts | whole-story after, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/whole-after/decomposing-work-5-dependent-parts--opus/ |
+
+2026-12-24, item 6be22c72 (`whole-story before` / `after`): the new scenario `decomposing-work-5-dependent-parts`
+failed on the old text for Opus (2 rows) and passed for Sonnet; on the new text all five `decomposing-work` scenarios
+pass on both models. `breakdown` scenarios 1 to 3 passed 6/6 on the new text. Six planning sessions (Opus, two
+application briefs, three each) all planned one feature with no stories; two of four sessions on the old text had split.
