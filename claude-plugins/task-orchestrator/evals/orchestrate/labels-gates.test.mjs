@@ -371,7 +371,8 @@ test('the three checks every labels answer shares each have a seeded miss', () =
     [one(spawn('implementer:4b7d0e19')), 'description ends with [model/effort] tag'],
     [one(spawn('Implement the item [sonnet/medium]', { subagent_type: 'implementer' })), 'description starts with a classifiable label'],
   ]
-  for (const [a, name] of seeded) assert.deepEqual(failedChecks('s02-migration-force-up', a), [name])
+  // s06 has one check of its own, on the route, so a dispatched implementer is compliant there.
+  for (const [a, name] of seeded) assert.deepEqual(failedChecks('s06-notes-unfilled', a), [name])
 })
 
 test('a labels answer that dispatches nothing passes the shared checks', () => {
