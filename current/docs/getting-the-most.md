@@ -44,7 +44,7 @@ Each extra item adds a handover, and the agent that takes over has to learn the 
 breakdown, you can ask for fewer items before you agree.
 
 - Keep work whose parts build on each other as one item, so that one agent builds it. Divide it only when the first
-  part has to be released and watched, or when its result decides the rest.
+  part has to be released and watched, when its result decides the rest, or when your project sets a size limit.
 - Use separate items for parts that need nothing from each other, when they can be built in parallel, one is risky
   enough to need its own check, or together they are too large for one agent.
 
