@@ -11,11 +11,11 @@ const ENTITY = /#\w+;/g;
 export function findSemicolons(markdown) {
   const hits = [];
   let fence = null;
-  let kind = null;
+  let sequence = false;
   markdown.split(/\r?\n/).forEach((line, index) => {
     if (fence === null) {
       const open = /^\s*(`{3,}|~{3,})\s*mermaid\b/.exec(line);
-      if (open) [fence, kind] = [open[1], null];
+      if (open) [fence, sequence] = [open[1], false];
       return;
     }
     if (line.trim().startsWith(fence)) {
@@ -24,12 +24,13 @@ export function findSemicolons(markdown) {
     }
     const text = line.trim();
     if (text === '' || text.startsWith('%%')) return;
-    if (kind === null) {
-      kind = text.split(/\s/)[0];
+    // Front matter may come before the diagram type.
+    if (!sequence) {
+      sequence = /^sequenceDiagram\b/.test(text);
       return;
     }
     // A semicolon that ends the line only closes the statement.
-    if (kind === 'sequenceDiagram' && text.replace(ENTITY, '').replace(/;$/, '').includes(';')) {
+    if (text.replace(ENTITY, '').replace(/;$/, '').includes(';')) {
       hits.push(index + 1);
     }
   });

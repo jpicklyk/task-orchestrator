@@ -11,6 +11,11 @@ test('reports a semicolon inside sequence-diagram text', () => {
   assert.deepEqual(findSemicolons(md), [4, 6]);
 });
 
+test('still reads a diagram that opens with front matter', () => {
+  const md = diagram('---\ntitle: t\n---\nsequenceDiagram', '  A->>B: one; two');
+  assert.deepEqual(findSemicolons(md), [7]);
+});
+
 test('accepts entities, comments and a closing semicolon', () => {
   const md = diagram('sequenceDiagram', '  %% a; b', '  A->>B: one#59; two #quot;x#quot;', '  A->>B: done;');
   assert.deepEqual(findSemicolons(md), []);
