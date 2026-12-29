@@ -201,10 +201,20 @@ jobs:
           **/build/test-results/*/TEST-*.xml
           **/build/reports/tests/*/**
 
+  # Runs on every diff, docs-only ones included: those are where a diagram changes.
+  mermaid-lint:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Check Mermaid diagrams
+      run: node --test scripts/ci/mermaid-lint.test.mjs
+
   # The required check. It passes when every Kotlin job that ran passed (a job skipped by the diff gate
   # counts as passed) and publishes one report over all of them.
   test:
-    needs: [changes, lint, kotlin-tests, serial-tests, repo-read-tests]
+    needs: [changes, lint, kotlin-tests, serial-tests, repo-read-tests, mermaid-lint]
     if: always()
     runs-on: ubuntu-latest
     steps:
