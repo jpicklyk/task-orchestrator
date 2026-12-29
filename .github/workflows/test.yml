@@ -370,3 +370,16 @@ jobs:
         severity: 'CRITICAL'
         ignore-unfixed: true
         exit-code: '1'
+
+  # Parses every Mermaid diagram in the repo's Markdown, so one that GitHub cannot render fails here.
+  # It reads only Markdown, so it needs none of the jobs above and the `test` gate does not wait for it.
+  mermaid:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Check Mermaid diagrams
+      uses: jasonworden/mermaid-lint-action@b211fd780d35f652d4f36e9667fbe835b11ca3a3 # v1.6.1
