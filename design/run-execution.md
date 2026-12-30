@@ -153,8 +153,8 @@ sequenceDiagram
   Server-->>Retro: close recorded by retro-trigger
   Retro->>Server: triage by closure-record purpose, claim the retro mark
   Retro-->>Orch: dispatch directive or nudge
-  Note over Orch,Ship: Ship starts from the answered acceptance decision, or where the project's merge step arms the merge on an ungated type; found from server state, so it can run in a later session
+  Note over Orch,Ship: Ship starts from the answered acceptance decision, or where the project's merge step arms the merge on an ungated type#59; found from server state, so it can run in a later session
   Orch->>Ship: when: accept steps (may change files in the PR), the merge, then when: post-merge steps (skill for the procedure, rule for the must-dos)
   Ship->>Server: ship record, where the type requires one
-  Ship-->>Orch: meters under the step's label class; a step that fails after the merge is retried once, then raises a decision
+  Ship-->>Orch: meters under the step's label class#59; a step that fails after the merge is retried once, then raises a decision
 ```
